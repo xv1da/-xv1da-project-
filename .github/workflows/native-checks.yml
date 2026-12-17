@@ -1,4 +1,4 @@
-name: Native app checks
+name: Android build and tests
 
 on:
   push:
@@ -9,19 +9,50 @@ on:
       - main
       - feature/native-streaming-rebuild
 
+permissions:
+  contents: read
+
 jobs:
-  diagnostics-tests:
-    name: Diagnostics unit tests
+  android-debug:
+    name: Tests and Android debug APK
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-      - name: Install dependencies
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install JavaScript dependencies
         run: npm ci
-      - name: Run diagnostics tests
+
+      - name: Run unit tests
         run: npm test -- --runInBand
+
+      - name: Run lint
+        run: npm run lint
+
+      - name: Build debug APK
+        run: |
+          chmod +x android/gradlew
+          cd android
+          ./gradlew --no-daemon assembleDebug
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: GameStreamHub-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
