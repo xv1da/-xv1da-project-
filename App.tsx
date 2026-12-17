@@ -1,14 +1,93 @@
 import React, {useEffect, useMemo, useState} from 'react';
-import {Alert, Platform, Pressable, SafeAreaView, ScrollView, Share, StatusBar, StyleSheet, Switch, Text, View} from 'react-native';
+import {
+  Alert,
+  PermissionsAndroid,
+  Platform,
+  Pressable,
+  SafeAreaView,
+  ScrollView,
+  Share,
+  StatusBar,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import {addDiagnosticEvent, buildDiagnosticReport, clearDiagnosticEvents} from './src/debug/diagnostics';
-import {streamingEvents} from './src/native/streaming';
+import {
+  getStreamingDestinations,
+  isNativeStreamingAvailable,
+  removeStreamingDestination,
+  requestScreenCapturePermission,
+  saveStreamingDestination,
+  startScreenStream,
+  stopScreenStream,
+  streamingEvents,
+  type SavedDestination,
+} from './src/native/streaming';
 
 export default function App() {
   const [debugEnabled, setDebugEnabled] = useState(false);
   const [reportGenerated, setReportGenerated] = useState(false);
+  const [destinations, setDestinations] = useState<SavedDestination[]>([]);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [destinationStatuses, setDestinationStatuses] = useState<Record<string, string>>({});
+  const [destinationName, setDestinationName] = useState('');
+  const [serverUrl, setServerUrl] = useState('');
+  const [streamKey, setStreamKey] = useState('');
+  const [streamStatus, setStreamStatus] = useState('idle');
+  const [errorMessage, setErrorMessage] = useState('');
+  const [busy, setBusy] = useState(false);
   const platformLabel = useMemo(() => Platform.OS === 'android' ? 'Android' : Platform.OS, []);
 
-  useEffect(() => {\n    if (!streamingEvents) return undefined;\n    const streamSubscription = streamingEvents.addListener('streamState', event => {\n      if (event.status === 'permission_granted') addDiagnosticEvent('Screen capture permission granted');\n      if (event.status === 'permission_denied') addDiagnosticEvent('Screen capture permission denied');\n      if (event.status === 'starting') addDiagnosticEvent('Stream start requested');\n      if (event.status === 'stopped') addDiagnosticEvent('Stream stopped');\n    });\n    const destinationSubscription = streamingEvents.addListener('destinationState', event => {\n      if (event.status === 'connected') addDiagnosticEvent('Destination connected');\n      if (event.status === 'disconnected') addDiagnosticEvent('Destination disconnected');\n      if (event.status === 'failed' || event.status === 'authentication_error') addDiagnosticEvent('Destination connection failed');\n    });\n    return () => { streamSubscription.remove(); destinationSubscription.remove(); };\n  }, []);\n\n  const record = (event: string) => {
+  const refreshDestinations = async () => {
+    if (!isNativeStreamingAvailable()) return;
+    try {
+      const saved = await getStreamingDestinations();
+      setDestinations(saved);
+      setSelectedIds(current => current.filter(id => saved.some(item => item.id === id)));
+    } catch {
+      setErrorMessage('Could not load saved streaming destinations.');
+    }
+  };
+
+  useEffect(() => {
+    refreshDestinations();
+    if (!streamingEvents) return undefined;
+    const streamSubscription = streamingEvents.addListener('streamState', event => {
+      if (event.status === 'permission_granted') addDiagnosticEvent('Screen capture permission granted');
+      if (event.status === 'permission_denied') addDiagnosticEvent('Screen capture permission denied');
+      if (event.status === 'starting') {
+        addDiagnosticEvent('Stream start requested');
+        setStreamStatus('connecting');
+      }
+      if (event.status === 'stopped' || event.status === 'screen_capture_stopped') {
+        addDiagnosticEvent('Stream stopped');
+        setStreamStatus('stopped');
+      }
+      if (event.status === 'error') {
+        setStreamStatus('error');
+        setErrorMessage(event.message || 'The streaming service could not start.');
+      }
+    });
+    const destinationSubscription = streamingEvents.addListener('destinationState', event => {
+      if (event.destinationId) {
+        setDestinationStatuses(current => ({...current, [event.destinationId]: event.status}));
+      }
+      if (event.status === 'connected') addDiagnosticEvent('Destination connected');
+      if (event.status === 'disconnected') addDiagnosticEvent('Destination disconnected');
+      if (event.status === 'failed' || event.status === 'authentication_error') {
+        addDiagnosticEvent('Destination connection failed');
+      }
+    });
+    return () => {
+      streamSubscription.remove();
+      destinationSubscription.remove();
+    };
+  }, []);
+
+  const record = (event: string) => {
     if (debugEnabled) addDiagnosticEvent(event);
   };
 
@@ -30,43 +109,175 @@ export default function App() {
     }
   };
 
+  const saveDestination = async () => {
+    if (!destinationName.trim() || !serverUrl.trim() || !streamKey.trim()) {
+      Alert.alert('Missing information', 'Enter a name, RTMP server URL and stream key.');
+      return;
+    }
+    setBusy(true);
+    setErrorMessage('');
+    try {
+      const id = await saveStreamingDestination(destinationName, serverUrl, streamKey);
+      setDestinationName('');
+      setServerUrl('');
+      setStreamKey('');
+      await refreshDestinations();
+      setSelectedIds(current => [...current, id]);
+    } catch (error) {
+      Alert.alert('Could not save destination', error instanceof Error ? error.message : 'Check the server URL and try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const deleteDestination = (destination: SavedDestination) => {
+    Alert.alert('Remove destination?', `Remove ${destination.name} and its encrypted stream key from this device?`, [
+      {text: 'Cancel', style: 'cancel'},
+      {text: 'Remove', style: 'destructive', onPress: async () => {
+        await removeStreamingDestination(destination.id);
+        setSelectedIds(current => current.filter(id => id !== destination.id));
+        await refreshDestinations();
+      }},
+    ]);
+  };
+
+  const toggleSelected = (id: string) => {
+    setSelectedIds(current => current.includes(id) ? current.filter(item => item !== id) : current.length < 3 ? [...current, id] : current);
+  };
+
+  const startStreaming = async () => {
+    if (selectedIds.length === 0) {
+      Alert.alert('Choose a destination', 'Save and select at least one streaming destination first.');
+      return;
+    }
+    setBusy(true);
+    setErrorMessage('');
+    try {
+      if (Platform.OS === 'android') {
+        const permissions = [PermissionsAndroid.PERMISSIONS.RECORD_AUDIO];
+        if (Number(Platform.Version) >= 33) permissions.push(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
+        const results = await PermissionsAndroid.requestMultiple(permissions);
+        if (results[PermissionsAndroid.PERMISSIONS.RECORD_AUDIO] !== PermissionsAndroid.RESULTS.GRANTED) {
+          addDiagnosticEvent('Audio permission denied');
+          throw new Error('Microphone permission is required for this first streaming build.');
+        }
+      }
+      await requestScreenCapturePermission();
+      await startScreenStream(selectedIds, {width: 720, height: 1280, bitrate: 2_500_000, fps: 30});
+      setStreamStatus('connecting');
+    } catch (error) {
+      setStreamStatus('error');
+      setErrorMessage(error instanceof Error ? error.message : 'Could not start streaming.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const stopStreaming = async () => {
+    setBusy(true);
+    try {
+      await stopScreenStream();
+      setStreamStatus('stopping');
+    } catch {
+      setErrorMessage('Could not stop the streaming service.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const statusLabel = streamStatus === 'connecting' ? 'Connecting to destinations' :
+    streamStatus === 'stopping' ? 'Stopping stream' :
+    streamStatus === 'stopped' ? 'Stream stopped' :
+    streamStatus === 'error' ? 'Stream error' :
+    streamStatus === 'idle' ? 'Ready to configure' : streamStatus;
+
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar barStyle="light-content" backgroundColor="#080d18" />
-      <ScrollView contentContainerStyle={styles.container}>
+      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
           <Text style={styles.eyebrow}>MOBILE LIVE PRODUCTION</Text>
           <Text style={styles.title}>GameStream Hub</Text>
           <Text style={styles.subtitle}>Your stream. Your layout. Your platforms.</Text>
-          <View style={styles.freeBadge}><Text style={styles.freeText}>FREE CORE FEATURES · GLOBAL</Text></View>
+          <View style={styles.freeBadge}><Text style={styles.freeText}>FREE · GLOBAL · NO SUBSCRIPTIONS</Text></View>
         </View>
+
         <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Studio</Text>
-          <Text style={styles.body}>The native streaming engine is being built. Screen capture, encoding and live destinations will only be marked ready after they pass real-device tests.</Text>
-          <View style={styles.statusRow}><View style={styles.statusDot} /><Text style={styles.statusText}>Streaming engine: under development</Text></View>
-          <Pressable accessibilityRole="button" style={styles.primaryButton} onPress={() => {record('Studio preview opened'); Alert.alert('Studio preview', 'Live streaming is not enabled in this development build yet.');}}>
-            <Text style={styles.primaryButtonText}>Open Studio Preview</Text>
-          </Pressable>
+          <Text style={styles.sectionTitle}>Live studio</Text>
+          <View style={styles.statusRow}>
+            <View style={[styles.statusDot, streamStatus === 'error' ? styles.errorDot : streamStatus === 'connecting' ? styles.liveDot : null]} />
+            <Text style={styles.statusText}>{statusLabel}</Text>
+          </View>
+          <Text style={styles.body}>Add your own RTMP destinations, select up to three, then approve Android's screen-capture prompt. A destination is only marked connected after its RTMP connection succeeds.</Text>
+          {!isNativeStreamingAvailable() ? <Text style={styles.warning}>The native Android streaming module is not available on this platform.</Text> : null}
+          {errorMessage ? <Text style={styles.errorText}>{errorMessage}</Text> : null}
+          {streamStatus === 'connecting' || Object.values(destinationStatuses).some(status => status === 'connected') ? (
+            <Pressable style={styles.stopButton} disabled={busy} onPress={stopStreaming}>
+              <Text style={styles.stopButtonText}>Stop Stream</Text>
+            </Pressable>
+          ) : (
+            <Pressable style={[styles.primaryButton, (busy || !isNativeStreamingAvailable()) && styles.disabledButton]} disabled={busy || !isNativeStreamingAvailable()} onPress={startStreaming}>
+              <Text style={styles.primaryButtonText}>{busy ? 'Please wait…' : 'Start Screen Stream'}</Text>
+            </Pressable>
+          )}
         </View>
+
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>Streaming destinations</Text>
+          <Text style={styles.body}>Save the RTMP server address and stream key supplied by your platform. Keys are encrypted on Android using the device Keystore and are never returned to the app after saving.</Text>
+          {destinations.length === 0 ? <Text style={styles.empty}>No destinations saved yet.</Text> : null}
+          {destinations.map(destination => {
+            const selected = selectedIds.includes(destination.id);
+            const status = destinationStatuses[destination.id] || 'not connected';
+            return (
+              <View key={destination.id} style={[styles.destination, selected && styles.destinationSelected]}>
+                <Pressable style={styles.destinationMain} onPress={() => toggleSelected(destination.id)} accessibilityRole="checkbox" accessibilityState={{checked: selected}}>
+                  <View style={[styles.check, selected && styles.checkSelected]}><Text style={styles.checkText}>{selected ? '✓' : ''}</Text></View>
+                  <View style={styles.destinationCopy}>
+                    <Text style={styles.destinationName}>{destination.name}</Text>
+                    <Text style={styles.destinationUrl} numberOfLines={1}>{destination.serverUrl}</Text>
+                    <Text style={styles.destinationStatus}>{status}</Text>
+                  </View>
+                </Pressable>
+                <Pressable style={styles.removeButton} onPress={() => deleteDestination(destination)} accessibilityRole="button">
+                  <Text style={styles.removeText}>Remove</Text>
+                </Pressable>
+              </View>
+            );
+          })}
+          <Text style={styles.label}>Destination name</Text>
+          <TextInput value={destinationName} onChangeText={setDestinationName} placeholder="e.g. YouTube Live" placeholderTextColor="#718096" style={styles.input} autoCapitalize="words" />
+          <Text style={styles.label}>RTMP server URL</Text>
+          <TextInput value={serverUrl} onChangeText={setServerUrl} placeholder="rtmps://server.example/live" placeholderTextColor="#718096" style={styles.input} autoCapitalize="none" keyboardType="url" />
+          <Text style={styles.label}>Stream key</Text>
+          <TextInput value={streamKey} onChangeText={setStreamKey} placeholder="Paste your stream key" placeholderTextColor="#718096" style={styles.input} autoCapitalize="none" secureTextEntry />
+          <Pressable style={[styles.secondaryButton, busy && styles.disabledButton]} disabled={busy} onPress={saveDestination}>
+            <Text style={styles.secondaryButtonText}>Save Destination Securely</Text>
+          </Pressable>
+          <Text style={styles.privacy}>Select up to three destinations. Use the server URL and key as separate values. Never share your stream key with anyone.</Text>
+        </View>
+
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Free creator tools</Text>
-          <View style={styles.feature}><Text style={styles.featureIcon}>◎</Text><Text style={styles.featureText}>Multi-platform streaming — planned free core feature</Text></View>
-          <View style={styles.feature}><Text style={styles.featureIcon}>▦</Text><Text style={styles.featureText}>Custom layouts, banners and overlays — planned free core feature</Text></View>
+          <View style={styles.feature}><Text style={styles.featureIcon}>◎</Text><Text style={styles.featureText}>Multi-platform streaming — free core feature</Text></View>
+          <View style={styles.feature}><Text style={styles.featureIcon}>▦</Text><Text style={styles.featureText}>Custom layouts, banners and overlays — planned free core features</Text></View>
           <View style={styles.feature}><Text style={styles.featureIcon}>◉</Text><Text style={styles.featureText}>Camera and microphone controls — planned</Text></View>
         </View>
+
         <View style={styles.card}>
           <View style={styles.debugHeader}>
-            <View style={styles.debugCopy}><Text style={styles.sectionTitle}>Developer diagnostics</Text><Text style={styles.body}>Enable this during testing to collect a local, shareable diagnostic log.</Text></View>
+            <View style={styles.debugCopy}><Text style={styles.sectionTitle}>Developer diagnostics</Text><Text style={styles.body}>Enable this during testing to collect approved diagnostic events locally.</Text></View>
             <Switch value={debugEnabled} onValueChange={toggleDebug} accessibilityLabel="Enable Debug Mode" trackColor={{false: '#344054', true: '#2563eb'}} thumbColor={debugEnabled ? '#ffffff' : '#cbd5e1'} />
           </View>
           <View style={styles.divider} />
           <Text style={styles.small}>Debug Mode: {debugEnabled ? 'ON' : 'OFF'}</Text>
-          <Pressable accessibilityRole="button" style={[styles.secondaryButton, !debugEnabled && styles.disabledButton]} disabled={!debugEnabled} onPress={shareReport}>
+          <Pressable style={[styles.secondaryButton, !debugEnabled && styles.disabledButton]} disabled={!debugEnabled} onPress={shareReport}>
             <Text style={styles.secondaryButtonText}>Generate & Share Bug Report</Text>
           </Pressable>
-          <Text style={styles.privacy}>Reports contain app diagnostics only. Stream keys, passwords, destination URLs and private content are excluded.</Text>
-          {reportGenerated ? <Text style={styles.small}>Report share sheet opened. You can share the report into this chat for investigation.</Text> : null}
+          <Text style={styles.privacy}>Reports include only approved event labels. Stream keys, passwords, destination URLs and user content are excluded.</Text>
+          {reportGenerated ? <Text style={styles.small}>Share sheet opened. You can send the report into this chat for investigation.</Text> : null}
         </View>
+
         <Text style={styles.footer}>Development build · {platformLabel} · No subscriptions or advertising planned</Text>
       </ScrollView>
     </SafeAreaView>
@@ -75,21 +286,46 @@ export default function App() {
 
 const styles = StyleSheet.create({
   safe: {flex: 1, backgroundColor: '#080d18'},
-  container: {padding: 20, paddingBottom: 36, gap: 16},
-  header: {paddingTop: 24, paddingBottom: 10},
+  container: {padding: 18, paddingBottom: 36, gap: 15},
+  header: {paddingTop: 20, paddingBottom: 8},
   eyebrow: {color: '#7dd3fc', fontSize: 11, fontWeight: '800', letterSpacing: 2},
   title: {color: '#f8fafc', fontSize: 32, fontWeight: '800', marginTop: 8},
   subtitle: {color: '#a7b3c7', fontSize: 14, marginTop: 6},
   freeBadge: {alignSelf: 'flex-start', backgroundColor: '#123b35', borderRadius: 20, paddingHorizontal: 12, paddingVertical: 7, marginTop: 14},
-  freeText: {color: '#86efac', fontSize: 10, fontWeight: '800', letterSpacing: 0.7},
-  card: {backgroundColor: '#111b2b', borderColor: '#243249', borderWidth: 1, borderRadius: 18, padding: 17, gap: 12},
+  freeText: {color: '#86efac', fontSize: 10, fontWeight: '800', letterSpacing: 0.6},
+  card: {backgroundColor: '#111b2b', borderColor: '#243249', borderWidth: 1, borderRadius: 18, padding: 16, gap: 11},
   sectionTitle: {color: '#f8fafc', fontSize: 17, fontWeight: '700'},
-  body: {color: '#a7b3c7', fontSize: 13, lineHeight: 20},
+  body: {color: '#a7b3c7', fontSize: 13, lineHeight: 19},
   statusRow: {flexDirection: 'row', alignItems: 'center', gap: 8},
-  statusDot: {width: 8, height: 8, borderRadius: 4, backgroundColor: '#fbbf24'},
-  statusText: {color: '#fcd34d', fontSize: 12, fontWeight: '600'},
+  statusDot: {width: 8, height: 8, borderRadius: 4, backgroundColor: '#94a3b8'},
+  liveDot: {backgroundColor: '#fbbf24'},
+  errorDot: {backgroundColor: '#f87171'},
+  statusText: {color: '#dbe5f3', fontSize: 12, fontWeight: '700'},
+  warning: {color: '#fcd34d', fontSize: 12},
+  errorText: {color: '#fca5a5', fontSize: 12, lineHeight: 18},
   primaryButton: {backgroundColor: '#2563eb', padding: 14, borderRadius: 12, alignItems: 'center'},
   primaryButtonText: {color: '#fff', fontWeight: '700'},
+  stopButton: {backgroundColor: '#7f1d1d', padding: 14, borderRadius: 12, alignItems: 'center'},
+  stopButtonText: {color: '#fff', fontWeight: '700'},
+  disabledButton: {opacity: 0.45},
+  destination: {flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: '#26364d', borderRadius: 12, padding: 10, gap: 8},
+  destinationSelected: {borderColor: '#60a5fa', backgroundColor: '#14243b'},
+  destinationMain: {flexDirection: 'row', alignItems: 'center', flex: 1, gap: 10},
+  check: {width: 22, height: 22, borderRadius: 6, borderWidth: 1, borderColor: '#64748b', alignItems: 'center', justifyContent: 'center'},
+  checkSelected: {backgroundColor: '#2563eb', borderColor: '#60a5fa'},
+  checkText: {color: '#fff', fontSize: 14, fontWeight: '800'},
+  destinationCopy: {flex: 1, gap: 3},
+  destinationName: {color: '#f8fafc', fontSize: 13, fontWeight: '700'},
+  destinationUrl: {color: '#94a3b8', fontSize: 10},
+  destinationStatus: {color: '#7dd3fc', fontSize: 10, textTransform: 'capitalize'},
+  removeButton: {padding: 8},
+  removeText: {color: '#fca5a5', fontSize: 11, fontWeight: '600'},
+  empty: {color: '#94a3b8', fontSize: 12, paddingVertical: 6},
+  label: {color: '#cbd5e1', fontSize: 11, fontWeight: '700', marginTop: 3},
+  input: {backgroundColor: '#0b1422', borderWidth: 1, borderColor: '#334155', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, color: '#f8fafc', fontSize: 13},
+  secondaryButton: {borderWidth: 1, borderColor: '#60a5fa', borderRadius: 12, padding: 13, alignItems: 'center'},
+  secondaryButtonText: {color: '#bfdbfe', fontSize: 13, fontWeight: '700'},
+  privacy: {color: '#94a3b8', fontSize: 11, lineHeight: 16},
   feature: {flexDirection: 'row', alignItems: 'center', gap: 10},
   featureIcon: {color: '#7dd3fc', fontSize: 20, width: 24, textAlign: 'center'},
   featureText: {color: '#dbe5f3', fontSize: 13, flex: 1, lineHeight: 19},
@@ -97,9 +333,5 @@ const styles = StyleSheet.create({
   debugCopy: {flex: 1, gap: 6},
   divider: {height: 1, backgroundColor: '#26364d'},
   small: {color: '#94a3b8', fontSize: 11},
-  secondaryButton: {borderWidth: 1, borderColor: '#60a5fa', borderRadius: 12, padding: 13, alignItems: 'center'},
-  disabledButton: {borderColor: '#475569', opacity: 0.45},
-  secondaryButtonText: {color: '#bfdbfe', fontSize: 13, fontWeight: '700'},
-  privacy: {color: '#94a3b8', fontSize: 11, lineHeight: 17},
   footer: {color: '#64748b', textAlign: 'center', fontSize: 11, marginTop: 4},
 });
