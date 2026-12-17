@@ -1,4 +1,4 @@
-import type { StreamPlatform } from './stream';
+import type { StreamPlatform } from './src/types/stream';
 
 export const PLATFORM_PRESETS: Omit<StreamPlatform, 'id' | 'streamKey' | 'isEnabled'>[] = [
   {
