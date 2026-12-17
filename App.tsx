@@ -1,13 +1,14 @@
-import React, {useMemo, useState} from 'react';
+import React, {useEffect, useMemo, useState} from 'react';
 import {Alert, Platform, Pressable, SafeAreaView, ScrollView, Share, StatusBar, StyleSheet, Switch, Text, View} from 'react-native';
 import {addDiagnosticEvent, buildDiagnosticReport, clearDiagnosticEvents} from './src/debug/diagnostics';
+import {streamingEvents} from './src/native/streaming';
 
 export default function App() {
   const [debugEnabled, setDebugEnabled] = useState(false);
   const [reportGenerated, setReportGenerated] = useState(false);
   const platformLabel = useMemo(() => Platform.OS === 'android' ? 'Android' : Platform.OS, []);
 
-  const record = (event: string) => {
+  useEffect(() => {\n    if (!streamingEvents) return undefined;\n    const streamSubscription = streamingEvents.addListener('streamState', event => {\n      if (event.status === 'permission_granted') addDiagnosticEvent('Screen capture permission granted');\n      if (event.status === 'permission_denied') addDiagnosticEvent('Screen capture permission denied');\n      if (event.status === 'starting') addDiagnosticEvent('Stream start requested');\n      if (event.status === 'stopped') addDiagnosticEvent('Stream stopped');\n    });\n    const destinationSubscription = streamingEvents.addListener('destinationState', event => {\n      if (event.status === 'connected') addDiagnosticEvent('Destination connected');\n      if (event.status === 'disconnected') addDiagnosticEvent('Destination disconnected');\n      if (event.status === 'failed' || event.status === 'authentication_error') addDiagnosticEvent('Destination connection failed');\n    });\n    return () => { streamSubscription.remove(); destinationSubscription.remove(); };\n  }, []);\n\n  const record = (event: string) => {
     if (debugEnabled) addDiagnosticEvent(event);
   };
 
