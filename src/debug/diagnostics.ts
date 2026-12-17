@@ -15,6 +15,7 @@ const ALLOWED_EVENTS = new Set([
   'Screen capture permission denied',
   'Stream start requested',
   'Stream stopped',
+  'Streaming service error',
   'Destination connected',
   'Destination disconnected',
   'Destination connection failed',
