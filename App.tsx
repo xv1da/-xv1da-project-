@@ -56,14 +56,14 @@ export default function App() {
     refreshDestinations();
     if (!streamingEvents) return undefined;
     const streamSubscription = streamingEvents.addListener('streamState', event => {
-      if (event.status === 'permission_granted') addDiagnosticEvent('Screen capture permission granted');
-      if (event.status === 'permission_denied') addDiagnosticEvent('Screen capture permission denied');
+      if (debugEnabled && event.status === 'permission_granted') addDiagnosticEvent('Screen capture permission granted');
+      if (debugEnabled && event.status === 'permission_denied') addDiagnosticEvent('Screen capture permission denied');
       if (event.status === 'starting') {
-        addDiagnosticEvent('Stream start requested');
+        if (debugEnabled) addDiagnosticEvent('Stream start requested');
         setStreamStatus('connecting');
       }
       if (event.status === 'stopped' || event.status === 'screen_capture_stopped') {
-        addDiagnosticEvent('Stream stopped');
+        if (debugEnabled) addDiagnosticEvent('Stream stopped');
         setStreamStatus('stopped');
       }
       if (event.status === 'error') {
@@ -75,9 +75,9 @@ export default function App() {
       if (event.destinationId) {
         setDestinationStatuses(current => ({...current, [event.destinationId]: event.status}));
       }
-      if (event.status === 'connected') addDiagnosticEvent('Destination connected');
-      if (event.status === 'disconnected') addDiagnosticEvent('Destination disconnected');
-      if (event.status === 'failed' || event.status === 'authentication_error') {
+      if (debugEnabled && event.status === 'connected') addDiagnosticEvent('Destination connected');
+      if (debugEnabled && event.status === 'disconnected') addDiagnosticEvent('Destination disconnected');
+      if (debugEnabled && (event.status === 'failed' || event.status === 'authentication_error')) {
         addDiagnosticEvent('Destination connection failed');
       }
     });
@@ -85,11 +85,7 @@ export default function App() {
       streamSubscription.remove();
       destinationSubscription.remove();
     };
-  }, [refreshDestinations]);
-
-  const record = (event: string) => {
-    if (debugEnabled) addDiagnosticEvent(event);
-  };
+  }, [refreshDestinations, debugEnabled]);
 
   const toggleDebug = (enabled: boolean) => {
     setDebugEnabled(enabled);
