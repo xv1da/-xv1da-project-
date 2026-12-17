@@ -22,3 +22,15 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Android build output and local SDK settings
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/.cxx/
+
+# iOS generated dependencies and build output
+ios/Pods/
+ios/build/
+*.xcworkspace/xcuserdata/
