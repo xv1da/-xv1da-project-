@@ -42,8 +42,9 @@ class ScreenStreamingService : Service() {
       return
     }
     try {
-      val endpoints = intent.getStringArrayListExtra(EXTRA_ENDPOINTS).orEmpty()
-      if (endpoints.isEmpty()) throw IllegalArgumentException("No streaming destinations were selected.")
+      val selectedIds = intent.getStringArrayListExtra(EXTRA_DESTINATION_IDS).orEmpty()
+      if (selectedIds.isEmpty()) throw IllegalArgumentException("No streaming destinations were selected.")
+      val endpoints = selectedIds.map { DestinationCredentialStore.endpoint(this, it) }
       if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
         throw SecurityException("Microphone permission is required for this initial audio capture mode.")
       }
@@ -57,7 +58,7 @@ class ScreenStreamingService : Service() {
         ?: throw IllegalStateException("Android did not create a screen capture session.")
       projection = activeProjection
 
-      destinationIds = endpoints.indices.map { "destination_${it + 1}" }
+      destinationIds = selectedIds
       val checkers: Array<ConnectChecker> = Array(endpoints.size) { index -> DestinationChecker(destinationIds[index]) }
       val multiStream = MultiStream(
         this,
@@ -207,7 +208,7 @@ class ScreenStreamingService : Service() {
     const val ACTION_STOP = "com.gamestreamhub.action.STOP_STREAM"
     const val EXTRA_RESULT_CODE = "projection_result_code"
     const val EXTRA_PROJECTION_DATA = "projection_data"
-    const val EXTRA_ENDPOINTS = "stream_endpoints"
+    const val EXTRA_DESTINATION_IDS = "destination_ids"
     const val EXTRA_WIDTH = "stream_width"
     const val EXTRA_HEIGHT = "stream_height"
     const val EXTRA_BITRATE = "stream_bitrate"
