@@ -1,55 +1,75 @@
 # GameStream Hub — Native Streaming Build Plan
 
-## Current repository audit (2026-12-17)
+## Product decisions (2026-12-17)
 
-The target product repository is `xv1da/-xv1da-project-`, with `main` as its default branch.
+- Product is a native mobile application, not a website/PWA.
+- Launch audience: global.
+- Business model: free. No subscriptions, paywalls, paid multistream limits, paid layout tools or mandatory in-app purchases.
+- No advertising is required for the initial launch.
+- Core streaming and creator tools must remain free. Any future optional monetisation would require a separate explicit product decision.
 
-### Confirmed blockers
+## Repository audit
 
-- `App.tsx` is browser-oriented React (DOM elements, browser APIs and web UI components), while `package.json` declares React Native CLI dependencies. The current project is a mixed/inconsistent web/native setup.
-- No tracked `android/` directory, `ios/` directory or GitHub Actions workflow exists in the repository tree. A native APK/IPA cannot currently be built from this checkout.
-- `useStreaming.ts` uses browser `getDisplayMedia` and `MediaRecorder`. It records a local WebM file; it does not publish RTMP/RTMPS packets to streaming services.
-- The current stream-start path does not create platform output connections; `activePlatforms` is not populated by a real streaming transport.
-- Stream keys are held in app-side storage. Before release, credentials must be protected using Android Keystore / iOS Keychain and must never be logged or sent to analytics.
-- `xv1da/OmniRoute` is a separate AI gateway project (LLM/provider routing), not a live-video or RTMP routing engine. It should not be embedded as the streaming transport.
+The target repository is `xv1da/-xv1da-project-`, with `main` as its default branch. Work is isolated on `feature/native-streaming-rebuild`.
 
-## Product target
+- The previous `App.tsx` was browser-oriented React despite React Native dependencies.
+- No tracked `android/` directory, `ios/` directory or GitHub Actions workflow exists yet. A native APK/IPA cannot currently be built from this checkout.
+- The former `useStreaming.ts` uses browser `getDisplayMedia` and `MediaRecorder`; it records WebM locally and does not publish RTMP/RTMPS.
+- No genuine platform output connections exist in the old stream-start path.
+- Stream keys require Android Keystore / iOS Keychain protection and must never enter logs or analytics.
+- `xv1da/OmniRoute` is an AI gateway, not a video or RTMP routing engine.
 
-A mobile-first live production studio inspired by the feature categories of Omlet Arcade, Streamlabs Mobile and PRISM Live Studio, with no subscription gate for core multistreaming or layout editing.
+## Current implementation progress
 
-### Core user workflows
+- Replaced the browser-oriented application screen with a React Native screen.
+- Added the React Native `index.js` entry point.
+- Added an opt-in diagnostic event collector and shareable text bug report.
+- The initial report excludes credentials, destination URLs and user content by design.
+- The studio screen explicitly states that live streaming is under development; it does not claim a stream is live.
+- Changes are isolated to this feature branch. The default branch is untouched.
 
-1. Configure destinations (YouTube, Twitch, Facebook Live and custom RTMP/RTMPS endpoints) using each provider's supported stream URL/key.
+### Diagnostic foundation limitations
+
+The first diagnostics implementation is intentionally small: events are held in memory for the current app session and shared only when the user taps the report button. It is not yet persistent across restarts and does not yet collect native crash traces, device model, OS build, encoder statistics or per-destination metrics. Those require the Android native project and native diagnostics integration.
+
+## Core product workflows
+
+1. Configure YouTube, Twitch, Facebook Live and custom RTMP/RTMPS destinations using provider-supported stream URLs and keys.
 2. Preview phone screen capture, microphone and optional camera.
 3. Build scenes with draggable/resizable camera, image, text, banner and overlay layers.
 4. Choose resolution, frame rate, bitrate and audio options supported by the device/network.
 5. Start/stop a live session and see per-destination connection/health state.
 6. Save reusable scenes, overlays and banners locally.
-7. Record locally when device storage and encoding capacity permit.
+7. Generate an opt-in diagnostic report after testing, with secrets excluded.
 
-## Recommended implementation sequence
+## Implementation sequence
 
-### Phase 1 — Stabilise the application shell
-- Choose one coherent architecture: React Native CLI for the native mobile app, with a native Android project committed in `android/`.
-- Move browser-only UI dependencies out of the native entry point and use React Native-compatible navigation, controls and storage.
-- Keep a web preview separate if useful; do not present a PWA as a native streaming app.
+### Phase 1 — Native application shell
+- Commit a complete React Native Android project and reproducible Android build workflow.
+- Keep browser-only UI dependencies out of the native app.
+- Add app versioning, release channels and smoke tests.
 
 ### Phase 2 — Android capture and streaming engine
 - Implement MediaProjection capture with explicit user consent and a foreground service/notification while capture is active.
 - Implement camera/microphone capture, audio routing, orientation handling, lifecycle handling and thermal/battery safeguards.
 - Composite scene layers into encoded output using a native rendering pipeline.
 - Encode H.264 video and AAC audio using Android MediaCodec where supported.
-- Publish to each destination through independent RTMP/RTMPS outputs, with per-destination retry/status handling. Do not claim a stream is live until a real output connection succeeds.
+- Publish to each destination through independent RTMP/RTMPS outputs, with per-destination retry/status handling. Never claim a stream is live until an output connection succeeds.
 - Prefer direct device-to-destination publishing to avoid requiring a paid relay server; warn about bandwidth/CPU costs as destinations are added.
 
-### Phase 3 — Scene editor and persistence
+### Phase 3 — Free scene editor and persistence
 - Add free templates, text/image layers, banners, camera frame, positioning, scaling, visibility and scene switching.
-- Store user scenes and destination settings securely; protect stream keys with platform secure storage.
+- Store scenes and destination settings securely; protect stream keys with secure platform storage.
 - Add import/export for overlay assets with size/type limits.
 
-### Phase 4 — Verification and store preparation
-- Add Android unit/instrumentation tests and GitHub Actions for lint, typecheck, tests, debug APK and signed release AAB.
-- Test on physical Android devices, including capture permission denial, app backgrounding, rotation, network loss, one destination failing, thermal throttling and stopping capture.
+### Phase 4 — Diagnostics and verification
+- Persist opt-in logs safely; redact credentials and personal content.
+- Add device model, OS version, app version, native crash traces, encoder metrics and per-destination state.
+- Add report preview and explicit user-controlled share action.
+- Add Android unit/instrumentation tests and GitHub Actions for lint, typecheck, tests and debug APK.
+- Test on physical Android devices, including permission denial, app backgrounding, rotation, network loss, destination failure and thermal throttling.
+
+### Phase 5 — Store preparation
 - Add privacy policy, data-safety disclosures, permission rationale, support contact, store screenshots and content ratings.
 - Create a separate iOS implementation using ReplayKit and Apple's supported broadcast/capture APIs; validate App Store rules and entitlements independently.
 
@@ -59,8 +79,9 @@ A mobile-first live production studio inspired by the feature categories of Omle
 - Screen capture and microphone consent are explicit and revocable.
 - At least one RTMP destination receives a verifiable live stream.
 - Two destinations receive the same live session concurrently, with separate status and failure handling.
-- Scene edits are visible in encoded output, not only in local preview.
+- Scene edits are visible in encoded output, not only local preview.
 - Stream keys are not exposed in logs, crash reports or plaintext exports.
+- Diagnostic reports are opt-in and exclude secrets.
 - CI produces a reproducible APK; release signing uses owner-supplied secrets.
 - Store submission assets, privacy disclosures and policy checks are complete.
 
@@ -70,4 +91,4 @@ Google Play and Apple App Store approval are external decisions and cannot be gu
 
 ## Current status
 
-This branch contains the audit and implementation plan only. No working native streaming engine or installable APK has yet been verified.
+A React Native screen and initial in-memory diagnostic-report foundation are committed. A complete Android native project, streaming engine, reproducible APK build and device verification are still outstanding. No installable APK or working live streaming has yet been verified.
