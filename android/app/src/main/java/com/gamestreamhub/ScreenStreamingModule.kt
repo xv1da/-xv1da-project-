@@ -123,10 +123,12 @@ class ScreenStreamingModule(
     if (resultCode == Activity.RESULT_OK && data != null) {
       projectionResultCode = resultCode
       projectionData = data
+      emitEvent(ScreenStreamingService.EVENT_STREAM, status = "permission_granted")
       promise.resolve(true)
     } else {
       projectionResultCode = Activity.RESULT_CANCELED
       projectionData = null
+      emitEvent(ScreenStreamingService.EVENT_STREAM, status = "permission_denied")
       promise.reject("SCREEN_PERMISSION_DENIED", "Screen capture permission was not granted.")
     }
   }
