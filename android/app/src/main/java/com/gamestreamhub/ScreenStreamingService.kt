@@ -1,0 +1,216 @@
+package com.gamestreamhub
+
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
+import android.media.projection.MediaProjection
+import android.media.projection.MediaProjectionManager
+import android.os.Build
+import android.os.IBinder
+import com.pedro.common.ConnectChecker
+import com.pedro.encoder.input.sources.audio.MicrophoneSource
+import com.pedro.encoder.input.sources.video.NoVideoSource
+import com.pedro.encoder.input.sources.video.ScreenSource
+import com.pedro.library.multiple.MultiStream
+import com.pedro.library.multiple.MultiType
+
+class ScreenStreamingService : Service() {
+
+  private var stream: MultiStream? = null
+  private var projection: MediaProjection? = null
+  private var destinationIds: List<String> = emptyList()
+  private var stopping = false
+
+  override fun onBind(intent: Intent?): IBinder? = null
+
+  override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+    when (intent?.action) {
+      ACTION_STOP -> stopStreaming()
+      ACTION_START -> startStreaming(intent)
+    }
+    return START_NOT_STICKY
+  }
+
+  private fun startStreaming(intent: Intent) {
+    if (stream != null) {
+      ScreenStreamingModule.emitEvent(EVENT_STREAM, status = "already_running")
+      return
+    }
+    try {
+      val endpoints = intent.getStringArrayListExtra(EXTRA_ENDPOINTS).orEmpty()
+      if (endpoints.isEmpty()) throw IllegalArgumentException("No streaming destinations were selected.")
+      if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+        throw SecurityException("Microphone permission is required for this initial audio capture mode.")
+      }
+
+      startStreamingForeground()
+      val resultCode = intent.getIntExtra(EXTRA_RESULT_CODE, 0)
+      val projectionData = getProjectionIntent(intent)
+        ?: throw IllegalArgumentException("Screen capture permission data is missing.")
+      val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+      val activeProjection = manager.getMediaProjection(resultCode, projectionData)
+        ?: throw IllegalStateException("Android did not create a screen capture session.")
+      projection = activeProjection
+
+      destinationIds = endpoints.indices.map { "destination_${it + 1}" }
+      val checkers = Array(endpoints.size) { index -> DestinationChecker(destinationIds[index]) }
+      val multiStream = MultiStream(
+        this,
+        checkers,
+        null,
+        null,
+        null,
+        NoVideoSource(),
+        MicrophoneSource()
+      )
+
+      val width = intent.getIntExtra(EXTRA_WIDTH, 720)
+      val height = intent.getIntExtra(EXTRA_HEIGHT, 1280)
+      val bitrate = intent.getIntExtra(EXTRA_BITRATE, 2_500_000)
+      val fps = intent.getIntExtra(EXTRA_FPS, 30)
+      val videoReady = multiStream.prepareVideo(width, height, bitrate, fps, 2, 0)
+      val audioReady = multiStream.prepareAudio(44_100, true, 128_000, true, true)
+      if (!videoReady || !audioReady) {
+        multiStream.release()
+        throw IllegalStateException("This device could not prepare the selected audio/video encoder settings.")
+      }
+
+      val projectionCallback = object : MediaProjection.Callback() {
+        override fun onStop() {
+          ScreenStreamingModule.emitEvent(EVENT_STREAM, status = "screen_capture_stopped")
+          stopStreaming()
+        }
+      }
+      multiStream.changeVideoSource(ScreenSource(applicationContext, activeProjection, projectionCallback))
+      multiStream.getGlInterface().setCameraOrientation(0)
+      stream = multiStream
+
+      endpoints.forEachIndexed { index, endpoint ->
+        multiStream.startStream(MultiType.RTMP, index, endpoint)
+        ScreenStreamingModule.emitEvent(EVENT_DESTINATION, destinationIds[index], "connecting")
+      }
+      ScreenStreamingModule.emitEvent(EVENT_STREAM, status = "starting")
+    } catch (error: Exception) {
+      ScreenStreamingModule.emitEvent(
+        EVENT_STREAM,
+        status = "error",
+        message = error.message?.take(140) ?: "Unable to start screen streaming."
+      )
+      stopStreaming()
+    }
+  }
+
+  private fun getProjectionIntent(intent: Intent): Intent? {
+    return if (Build.VERSION.SDK_INT >= 33) {
+      intent.getParcelableExtra(EXTRA_PROJECTION_DATA, Intent::class.java)
+    } else {
+      @Suppress("DEPRECATION")
+      intent.getParcelableExtra(EXTRA_PROJECTION_DATA)
+    }
+  }
+
+  private fun startStreamingForeground() {
+    val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      manager.createNotificationChannel(
+        NotificationChannel(CHANNEL_ID, "Live streaming", NotificationManager.IMPORTANCE_LOW)
+      )
+    }
+    val notification = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      Notification.Builder(this, CHANNEL_ID)
+    } else {
+      @Suppress("DEPRECATION")
+      Notification.Builder(this)
+    }
+      .setSmallIcon(android.R.drawable.presence_video_online)
+      .setContentTitle("GameStream Hub is live")
+      .setContentText("Screen capture is active. Open the app to manage your stream.")
+      .setCategory(Notification.CATEGORY_SERVICE)
+      .setOngoing(true)
+      .build()
+
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+      val types = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or
+        ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+      startForeground(NOTIFICATION_ID, notification, types)
+    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+      startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION)
+    } else {
+      startForeground(NOTIFICATION_ID, notification)
+    }
+  }
+
+  private fun stopStreaming() {
+    if (stopping) return
+    stopping = true
+    try {
+      val current = stream
+      if (current != null) {
+        destinationIds.indices.forEach { index ->
+          runCatching { current.stopStream(MultiType.RTMP, index) }
+        }
+        runCatching { current.stopStream() }
+        runCatching { current.release() }
+      }
+      stream = null
+      projection?.stop()
+      projection = null
+      ScreenStreamingModule.emitEvent(EVENT_STREAM, status = "stopped")
+    } finally {
+      stopForeground(STOP_FOREGROUND_REMOVE)
+      stopSelf()
+      stopping = false
+    }
+  }
+
+  override fun onDestroy() {
+    if (!stopping && (stream != null || projection != null)) stopStreaming()
+    super.onDestroy()
+  }
+
+  private inner class DestinationChecker(private val destinationId: String) : ConnectChecker {
+    override fun onConnectionStarted(url: String) {
+      ScreenStreamingModule.emitEvent(EVENT_DESTINATION, destinationId, "connecting")
+    }
+    override fun onConnectionSuccess() {
+      ScreenStreamingModule.emitEvent(EVENT_DESTINATION, destinationId, "connected")
+    }
+    override fun onConnectionFailed(reason: String) {
+      // Do not forward raw library errors: they can contain credential-bearing URLs.
+      ScreenStreamingModule.emitEvent(EVENT_DESTINATION, destinationId, "failed", "Connection failed. Check the destination and network.")
+    }
+    override fun onDisconnect() {
+      ScreenStreamingModule.emitEvent(EVENT_DESTINATION, destinationId, "disconnected")
+    }
+    override fun onAuthError() {
+      ScreenStreamingModule.emitEvent(EVENT_DESTINATION, destinationId, "authentication_error", "The destination rejected the stream credentials.")
+    }
+    override fun onAuthSuccess() {
+      ScreenStreamingModule.emitEvent(EVENT_DESTINATION, destinationId, "authenticated")
+    }
+    override fun onNewBitrate(bitrate: Long) {
+      ScreenStreamingModule.emitEvent(EVENT_DESTINATION, destinationId, "bitrate_updated")
+    }
+  }
+
+  companion object {
+    const val ACTION_START = "com.gamestreamhub.action.START_STREAM"
+    const val ACTION_STOP = "com.gamestreamhub.action.STOP_STREAM"
+    const val EXTRA_RESULT_CODE = "projection_result_code"
+    const val EXTRA_PROJECTION_DATA = "projection_data"
+    const val EXTRA_ENDPOINTS = "stream_endpoints"
+    const val EXTRA_WIDTH = "stream_width"
+    const val EXTRA_HEIGHT = "stream_height"
+    const val EXTRA_BITRATE = "stream_bitrate"
+    const val EXTRA_FPS = "stream_fps"
+    const val EVENT_STREAM = "streamState"
+    const val EVENT_DESTINATION = "destinationState"
+    private const val CHANNEL_ID = "gamestreamhub_streaming"
+    private const val NOTIFICATION_ID = 7322
+  }
+}
