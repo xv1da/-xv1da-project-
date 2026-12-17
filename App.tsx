@@ -85,7 +85,7 @@ export default function App() {
       streamSubscription.remove();
       destinationSubscription.remove();
     };
-  }, []);
+  }, [refreshDestinations]);
 
   const record = (event: string) => {
     if (debugEnabled) addDiagnosticEvent(event);
