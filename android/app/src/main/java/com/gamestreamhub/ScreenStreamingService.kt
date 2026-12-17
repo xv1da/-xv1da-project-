@@ -69,6 +69,7 @@ class ScreenStreamingService : Service() {
         NoVideoSource(),
         MicrophoneSource()
       )
+      stream = multiStream
 
       val width = intent.getIntExtra(EXTRA_WIDTH, 720)
       val height = intent.getIntExtra(EXTRA_HEIGHT, 1280)
@@ -77,7 +78,6 @@ class ScreenStreamingService : Service() {
       val videoReady = multiStream.prepareVideo(width, height, bitrate, fps, 2, 0)
       val audioReady = multiStream.prepareAudio(44_100, true, 128_000, true, true)
       if (!videoReady || !audioReady) {
-        multiStream.release()
         throw IllegalStateException("This device could not prepare the selected audio/video encoder settings.")
       }
 
@@ -89,7 +89,6 @@ class ScreenStreamingService : Service() {
       }
       multiStream.changeVideoSource(ScreenSource(applicationContext, activeProjection, projectionCallback))
       multiStream.getGlInterface().setCameraOrientation(0)
-      stream = multiStream
 
       endpoints.indices.forEach { index ->
         // Stream URLs include private keys; disable verbose protocol logging.
