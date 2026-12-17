@@ -1,8 +1,17 @@
 import {NativeEventEmitter, NativeModules} from 'react-native';
 
+export type SavedDestination = {
+  id: string;
+  name: string;
+  serverUrl: string;
+};
+
 type NativeStreamingModule = {
   requestScreenCapture(): Promise<boolean>;
-  startStream(destinations: string[], width: number, height: number, bitrate: number, fps: number): Promise<boolean>;
+  saveDestination(name: string, serverUrl: string, streamKey: string): Promise<string>;
+  listDestinations(): Promise<SavedDestination[]>;
+  deleteDestination(id: string): Promise<boolean>;
+  startStream(destinationIds: string[], width: number, height: number, bitrate: number, fps: number): Promise<boolean>;
   stopStream(): Promise<boolean>;
 };
 
@@ -21,12 +30,27 @@ export async function requestScreenCapturePermission(): Promise<boolean> {
   return nativeStreaming.requestScreenCapture();
 }
 
+export async function saveStreamingDestination(name: string, serverUrl: string, streamKey: string): Promise<string> {
+  if (!nativeStreaming) throw new Error('Native Android streaming is not available in this build.');
+  return nativeStreaming.saveDestination(name, serverUrl, streamKey);
+}
+
+export async function getStreamingDestinations(): Promise<SavedDestination[]> {
+  if (!nativeStreaming) throw new Error('Native Android streaming is not available in this build.');
+  return nativeStreaming.listDestinations();
+}
+
+export async function removeStreamingDestination(id: string): Promise<boolean> {
+  if (!nativeStreaming) throw new Error('Native Android streaming is not available in this build.');
+  return nativeStreaming.deleteDestination(id);
+}
+
 export async function startScreenStream(
-  destinations: string[],
+  destinationIds: string[],
   options: {width: number; height: number; bitrate: number; fps: number},
 ): Promise<boolean> {
   if (!nativeStreaming) throw new Error('Native Android streaming is not available in this build.');
-  return nativeStreaming.startStream(destinations, options.width, options.height, options.bitrate, options.fps);
+  return nativeStreaming.startStream(destinationIds, options.width, options.height, options.bitrate, options.fps);
 }
 
 export async function stopScreenStream(): Promise<boolean> {
