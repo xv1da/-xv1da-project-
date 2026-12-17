@@ -58,7 +58,7 @@ class ScreenStreamingService : Service() {
       projection = activeProjection
 
       destinationIds = endpoints.indices.map { "destination_${it + 1}" }
-      val checkers = Array(endpoints.size) { index -> DestinationChecker(destinationIds[index]) }
+      val checkers: Array<ConnectChecker> = Array(endpoints.size) { index -> DestinationChecker(destinationIds[index]) }
       val multiStream = MultiStream(
         this,
         checkers,
