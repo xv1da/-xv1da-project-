@@ -1,6 +1,7 @@
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {
   Alert,
+  Dimensions,
   PermissionsAndroid,
   Platform,
   Pressable,
@@ -50,7 +51,7 @@ export default function App() {
     } catch {
       setErrorMessage('Could not load saved streaming destinations.');
     }
-  };
+  }, []);
 
   useEffect(() => {
     refreshDestinations();
@@ -160,8 +161,15 @@ export default function App() {
         }
       }
       await requestScreenCapturePermission();
-      await startScreenStream(selectedIds, {width: 720, height: 1280, bitrate: 2_500_000, fps: 30});
       setStreamStatus('connecting');
+      const {width: screenWidth, height: screenHeight} = Dimensions.get('screen');
+      const landscape = screenWidth > screenHeight;
+      await startScreenStream(selectedIds, {
+        width: landscape ? 1280 : 720,
+        height: landscape ? 720 : 1280,
+        bitrate: 2_500_000,
+        fps: 30,
+      });
     } catch (error) {
       setStreamStatus('error');
       setErrorMessage(error instanceof Error ? error.message : 'Could not start streaming.');
@@ -172,9 +180,9 @@ export default function App() {
 
   const stopStreaming = async () => {
     setBusy(true);
+    setStreamStatus('stopping');
     try {
       await stopScreenStream();
-      setStreamStatus('stopping');
     } catch {
       setErrorMessage('Could not stop the streaming service.');
     } finally {
@@ -208,7 +216,7 @@ export default function App() {
           <Text style={styles.body}>Add your own RTMP destinations, select up to three, then approve Android's screen-capture prompt. A destination is only marked connected after its RTMP connection succeeds.</Text>
           {!isNativeStreamingAvailable() ? <Text style={styles.warning}>The native Android streaming module is not available on this platform.</Text> : null}
           {errorMessage ? <Text style={styles.errorText}>{errorMessage}</Text> : null}
-          {streamStatus === 'connecting' || Object.values(destinationStatuses).some(status => status === 'connected') ? (
+          {['connecting', 'stopping', 'error'].includes(streamStatus) || Object.values(destinationStatuses).some(status => status === 'connected') ? (
             <Pressable style={styles.stopButton} disabled={busy} onPress={stopStreaming}>
               <Text style={styles.stopButtonText}>Stop Stream</Text>
             </Pressable>
