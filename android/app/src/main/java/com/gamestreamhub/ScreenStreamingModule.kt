@@ -1,0 +1,153 @@
+package com.gamestreamhub
+
+import android.app.Activity
+import android.content.Context
+import android.content.Intent
+import android.media.projection.MediaProjectionManager
+import android.os.Build
+import com.facebook.react.bridge.Arguments
+import com.facebook.react.bridge.ActivityEventListener
+import com.facebook.react.bridge.Promise
+import com.facebook.react.bridge.ReactApplicationContext
+import com.facebook.react.bridge.ReactContextBaseJavaModule
+import com.facebook.react.bridge.ReactMethod
+import com.facebook.react.bridge.ReadableArray
+import com.facebook.react.modules.core.DeviceEventManagerModule
+
+class ScreenStreamingModule(
+  private val context: ReactApplicationContext
+) : ReactContextBaseJavaModule(context), ActivityEventListener {
+
+  private var pendingPermissionPromise: Promise? = null
+  private var projectionResultCode: Int = Activity.RESULT_CANCELED
+  private var projectionData: Intent? = null
+
+  init {
+    context.addActivityEventListener(this)
+    eventContext = context
+  }
+
+  override fun getName(): String = "ScreenStreaming"
+
+  @ReactMethod
+  fun requestScreenCapture(promise: Promise) {
+    val activity = currentActivity
+    if (activity == null) {
+      promise.reject("NO_ACTIVITY", "Open the app before requesting screen capture.")
+      return
+    }
+    if (pendingPermissionPromise != null) {
+      promise.reject("PERMISSION_PENDING", "A screen capture permission request is already open.")
+      return
+    }
+    val manager = activity.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
+    pendingPermissionPromise = promise
+    activity.startActivityForResult(manager.createScreenCaptureIntent(), REQUEST_CODE)
+  }
+
+  @ReactMethod
+  fun startStream(destinations: ReadableArray, width: Int, height: Int, bitrate: Int, fps: Int, promise: Promise) {
+    val data = projectionData
+    if (data == null || projectionResultCode != Activity.RESULT_OK) {
+      promise.reject("SCREEN_PERMISSION_REQUIRED", "Request screen capture permission before starting a stream.")
+      return
+    }
+    if (destinations.size() !in 1..3) {
+      promise.reject("INVALID_DESTINATIONS", "Choose between one and three RTMP destinations.")
+      return
+    }
+    if (width < 360 || height < 360 || bitrate !in 500_000..8_000_000 || fps !in 15..60) {
+      promise.reject("INVALID_STREAM_SETTINGS", "The selected video settings are outside the supported range.")
+      return
+    }
+    val endpoints = ArrayList<String>()
+    for (index in 0 until destinations.size()) {
+      val endpoint = destinations.getString(index)?.trim().orEmpty()
+      if (!(endpoint.startsWith("rtmp://") || endpoint.startsWith("rtmps://"))) {
+        promise.reject("INVALID_DESTINATION", "Every destination must use RTMP or RTMPS.")
+        return
+      }
+      endpoints.add(endpoint)
+    }
+
+    val serviceIntent = Intent(context, ScreenStreamingService::class.java).apply {
+      action = ScreenStreamingService.ACTION_START
+      putExtra(ScreenStreamingService.EXTRA_RESULT_CODE, projectionResultCode)
+      putExtra(ScreenStreamingService.EXTRA_PROJECTION_DATA, data)
+      putStringArrayListExtra(ScreenStreamingService.EXTRA_ENDPOINTS, endpoints)
+      putExtra(ScreenStreamingService.EXTRA_WIDTH, width)
+      putExtra(ScreenStreamingService.EXTRA_HEIGHT, height)
+      putExtra(ScreenStreamingService.EXTRA_BITRATE, bitrate)
+      putExtra(ScreenStreamingService.EXTRA_FPS, fps)
+    }
+
+    try {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(serviceIntent)
+      else context.startService(serviceIntent)
+      // MediaProjection consent tokens are single-session: never reuse this Intent.
+      projectionData = null
+      projectionResultCode = Activity.RESULT_CANCELED
+      promise.resolve(true)
+    } catch (error: Exception) {
+      promise.reject("STREAM_START_FAILED", "Android could not start the streaming service.", error)
+    }
+  }
+
+  @ReactMethod
+  fun stopStream(promise: Promise) {
+    try {
+      val intent = Intent(context, ScreenStreamingService::class.java).apply {
+        action = ScreenStreamingService.ACTION_STOP
+      }
+      context.startService(intent)
+      promise.resolve(true)
+    } catch (error: Exception) {
+      promise.reject("STREAM_STOP_FAILED", "Android could not stop the streaming service.", error)
+    }
+  }
+
+  @ReactMethod
+  fun addListener(eventName: String) {
+    // Required by NativeEventEmitter.
+  }
+
+  @ReactMethod
+  fun removeListeners(count: Int) {
+    // Required by NativeEventEmitter.
+  }
+
+  override fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int, data: Intent?) {
+    if (requestCode != REQUEST_CODE) return
+    val promise = pendingPermissionPromise ?: return
+    pendingPermissionPromise = null
+    if (resultCode == Activity.RESULT_OK && data != null) {
+      projectionResultCode = resultCode
+      projectionData = data
+      promise.resolve(true)
+    } else {
+      projectionResultCode = Activity.RESULT_CANCELED
+      projectionData = null
+      promise.reject("SCREEN_PERMISSION_DENIED", "Screen capture permission was not granted.")
+    }
+  }
+
+  override fun onNewIntent(intent: Intent) = Unit
+
+  companion object {
+    private const val REQUEST_CODE = 7321
+    @Volatile private var eventContext: ReactApplicationContext? = null
+
+    fun emitEvent(name: String, destinationId: String? = null, status: String, message: String? = null) {
+      val reactContext = eventContext ?: return
+      val payload = Arguments.createMap().apply {
+        if (destinationId != null) putString("destinationId", destinationId)
+        putString("status", status)
+        if (message != null) putString("message", message)
+      }
+      reactContext.runOnUiQueueThread {
+        reactContext.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
+          .emit(name, payload)
+      }
+    }
+  }
+}
