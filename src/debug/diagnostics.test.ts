@@ -20,7 +20,7 @@ describe('diagnostic report privacy', () => {
 
   it('does not invent events when the log is empty', () => {
     const report = buildDiagnosticReport({platform: 'android', debugEnabled: false});
-    expect(report).toContain('No diagnostic events recorded.');
+    expect(report).toContain('No approved diagnostic events recorded.');
     expect(report).toContain('Debug mode enabled: no');
   });
 });
