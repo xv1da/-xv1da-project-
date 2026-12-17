@@ -28,6 +28,9 @@ The target repository is `xv1da/-xv1da-project-`, with `main` as its default bra
 - Added a GitHub Actions workflow to run diagnostic tests and build a debug APK on pushes and pull requests.
 - Removed 62 confirmed unused browser/PWA and web UI component files from this native branch; preserved reusable stream presets, app artwork and iOS reference files.
 - Added the React Native 0.85 Android Gradle project, wrapper, application manifest, Kotlin activity/application classes and launcher resources.
+- Added the RootEncoder 2.8.2 Android media library and a native React Native bridge for screen-capture consent, start/stop requests and per-destination status events.
+- Added a foreground Android screen-streaming service using MediaProjection, a microphone audio source and RootEncoder's experimental MultiStream RTMP fan-out class. This is implementation work in progress and has not yet passed a successful Android build or device test.
+- Connected native stream/permission status events to the opt-in diagnostic event whitelist. Arbitrary strings, URLs and raw exception text are excluded from diagnostic reports.
 - Added Android build-output and local SDK paths to `.gitignore`.
 - The initial report excludes credentials, destination URLs and user content by design.
 - The studio screen explicitly states that live streaming is under development; it does not claim a stream is live.
