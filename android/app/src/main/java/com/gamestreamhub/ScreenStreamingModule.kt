@@ -46,35 +46,69 @@ class ScreenStreamingModule(
   }
 
   @ReactMethod
-  fun startStream(destinations: ReadableArray, width: Int, height: Int, bitrate: Int, fps: Int, promise: Promise) {
+  fun saveDestination(name: String, serverUrl: String, streamKey: String, promise: Promise) {
+    try {
+      val id = DestinationCredentialStore.save(context, name, serverUrl, streamKey)
+      promise.resolve(id)
+    } catch (error: Exception) {
+      promise.reject("DESTINATION_SAVE_FAILED", error.message ?: "Could not securely save this destination.", error)
+    }
+  }
+
+  @ReactMethod
+  fun listDestinations(promise: Promise) {
+    try {
+      val result = Arguments.createArray()
+      DestinationCredentialStore.list(context).forEach { destination ->
+        val item = Arguments.createMap().apply {
+          putString("id", destination.id)
+          putString("name", destination.name)
+          putString("serverUrl", destination.serverUrl)
+        }
+        result.pushMap(item)
+      }
+      promise.resolve(result)
+    } catch (error: Exception) {
+      promise.reject("DESTINATION_LIST_FAILED", "Could not read saved destinations.", error)
+    }
+  }
+
+  @ReactMethod
+  fun deleteDestination(id: String, promise: Promise) {
+    DestinationCredentialStore.delete(context, id)
+    promise.resolve(true)
+  }
+
+  @ReactMethod
+  fun startStream(destinationIds: ReadableArray, width: Int, height: Int, bitrate: Int, fps: Int, promise: Promise) {
     val data = projectionData
     if (data == null || projectionResultCode != Activity.RESULT_OK) {
       promise.reject("SCREEN_PERMISSION_REQUIRED", "Request screen capture permission before starting a stream.")
       return
     }
-    if (destinations.size() !in 1..3) {
-      promise.reject("INVALID_DESTINATIONS", "Choose between one and three RTMP destinations.")
+    if (destinationIds.size() !in 1..3) {
+      promise.reject("INVALID_DESTINATIONS", "Choose between one and three saved RTMP destinations.")
       return
     }
     if (width < 360 || height < 360 || bitrate !in 500_000..8_000_000 || fps !in 15..60) {
       promise.reject("INVALID_STREAM_SETTINGS", "The selected video settings are outside the supported range.")
       return
     }
-    val endpoints = ArrayList<String>()
-    for (index in 0 until destinations.size()) {
-      val endpoint = destinations.getString(index)?.trim().orEmpty()
-      if (!(endpoint.startsWith("rtmp://") || endpoint.startsWith("rtmps://"))) {
-        promise.reject("INVALID_DESTINATION", "Every destination must use RTMP or RTMPS.")
+    val ids = ArrayList<String>()
+    for (index in 0 until destinationIds.size()) {
+      val id = destinationIds.getString(index)?.trim().orEmpty()
+      if (id.isBlank() || !DestinationCredentialStore.contains(context, id)) {
+        promise.reject("INVALID_DESTINATION", "One of the selected destinations is not saved on this device.")
         return
       }
-      endpoints.add(endpoint)
+      ids.add(id)
     }
 
     val serviceIntent = Intent(context, ScreenStreamingService::class.java).apply {
       action = ScreenStreamingService.ACTION_START
       putExtra(ScreenStreamingService.EXTRA_RESULT_CODE, projectionResultCode)
       putExtra(ScreenStreamingService.EXTRA_PROJECTION_DATA, data)
-      putStringArrayListExtra(ScreenStreamingService.EXTRA_ENDPOINTS, endpoints)
+      putStringArrayListExtra(ScreenStreamingService.EXTRA_DESTINATION_IDS, ids)
       putExtra(ScreenStreamingService.EXTRA_WIDTH, width)
       putExtra(ScreenStreamingService.EXTRA_HEIGHT, height)
       putExtra(ScreenStreamingService.EXTRA_BITRATE, bitrate)
