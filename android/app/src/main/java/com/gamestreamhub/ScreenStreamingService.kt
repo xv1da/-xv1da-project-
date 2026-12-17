@@ -104,7 +104,7 @@ class ScreenStreamingService : Service() {
       ScreenStreamingModule.emitEvent(
         EVENT_STREAM,
         status = "error",
-        message = error.message?.take(140) ?: "Unable to start screen streaming."
+        message = "Android could not prepare the screen stream. Check permissions and video settings."
       )
       stopStreaming()
     }
@@ -132,7 +132,7 @@ class ScreenStreamingService : Service() {
       @Suppress("DEPRECATION")
       Notification.Builder(this)
     }
-      .setSmallIcon(android.R.drawable.presence_video_online)
+      .setSmallIcon(R.mipmap.ic_launcher)
       .setContentTitle("GameStream Hub is live")
       .setContentText("Screen capture is active. Open the app to manage your stream.")
       .setCategory(Notification.CATEGORY_SERVICE)
