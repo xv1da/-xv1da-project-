@@ -24,6 +24,8 @@ The target repository is `xv1da/-xv1da-project-`, with `main` as its default bra
 - Replaced the browser-oriented application screen with a React Native screen.
 - Added the React Native `index.js` entry point.
 - Added an opt-in diagnostic event collector and shareable text bug report.
+- Added unit tests for diagnostic report content and basic credential/URL redaction.
+- Added a GitHub Actions workflow to run the diagnostics unit tests on pushes and pull requests.
 - The initial report excludes credentials, destination URLs and user content by design.
 - The studio screen explicitly states that live streaming is under development; it does not claim a stream is live.
 - Changes are isolated to this feature branch. The default branch is untouched.
@@ -91,4 +93,4 @@ Google Play and Apple App Store approval are external decisions and cannot be gu
 
 ## Current status
 
-A React Native screen and initial in-memory diagnostic-report foundation are committed. A complete Android native project, streaming engine, reproducible APK build and device verification are still outstanding. No installable APK or working live streaming has yet been verified.
+A React Native screen, initial in-memory diagnostic-report foundation, diagnostic unit tests and a GitHub Actions test workflow are committed. The workflow has not yet reported a run for the latest commit. A complete Android native project, streaming engine, reproducible APK build and device verification are still outstanding. No installable APK or working live streaming has yet been verified.
