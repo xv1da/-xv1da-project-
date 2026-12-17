@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo, useState} from 'react';
+import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import {
   Alert,
   PermissionsAndroid,
@@ -41,7 +41,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const platformLabel = useMemo(() => Platform.OS === 'android' ? 'Android' : Platform.OS, []);
 
-  const refreshDestinations = async () => {
+  const refreshDestinations = useCallback(async () => {
     if (!isNativeStreamingAvailable()) return;
     try {
       const saved = await getStreamingDestinations();
