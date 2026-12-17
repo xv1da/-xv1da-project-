@@ -31,7 +31,7 @@ class ScreenStreamingModule(
 
   @ReactMethod
   fun requestScreenCapture(promise: Promise) {
-    val activity = currentActivity
+    val activity = reactApplicationContext.currentActivity
     if (activity == null) {
       promise.reject("NO_ACTIVITY", "Open the app before requesting screen capture.")
       return
