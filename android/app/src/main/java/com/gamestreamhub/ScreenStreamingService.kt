@@ -90,6 +90,10 @@ class ScreenStreamingService : Service() {
       multiStream.getGlInterface().setCameraOrientation(0)
       stream = multiStream
 
+      endpoints.indices.forEach { index ->
+        // Stream URLs include private keys; disable verbose protocol logging.
+        multiStream.getStreamClient(MultiType.RTMP, index).setLogs(false)
+      }
       endpoints.forEachIndexed { index, endpoint ->
         multiStream.startStream(MultiType.RTMP, index, endpoint)
         ScreenStreamingModule.emitEvent(EVENT_DESTINATION, destinationIds[index], "connecting")
