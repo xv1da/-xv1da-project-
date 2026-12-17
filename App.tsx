@@ -67,6 +67,7 @@ export default function App() {
         setStreamStatus('stopped');
       }
       if (event.status === 'error') {
+        if (debugEnabled) addDiagnosticEvent('Streaming service error');
         setStreamStatus('error');
         setErrorMessage(event.message || 'The streaming service could not start.');
       }
