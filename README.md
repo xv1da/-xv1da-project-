@@ -1,73 +1,33 @@
-# React + TypeScript + Vite
+# GameStream Hub
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+GameStream Hub is a native mobile live-streaming studio for Android first, with a planned iOS implementation.
 
-Currently, two official plugins are available:
+## Product commitments
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) (or [oxc](https://oxc.rs) when used in [rolldown-vite](https://vite.dev/guide/rolldown)) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+- Global audience.
+- Free core app: no subscription, paywall, paid multistream limit or paid layout editor.
+- Mobile-native experience; this is not a website or PWA.
+- Opt-in diagnostic reports so testers can share bugs and help improve releases.
 
-## React Compiler
+## Development status
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+This repository is under active native rebuild on the `feature/native-streaming-rebuild` branch.
 
-## Expanding the ESLint configuration
+The current React Native screen and diagnostic-report foundation are early scaffolding only. The Android native project, screen capture, media encoding, RTMP/RTMPS publishing and installable APK pipeline are not yet complete. Do not treat the app as a functioning live-streaming product until the acceptance tests in `docs/STREAMING_APP_BUILD_PLAN.md` pass.
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+## Requirements
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+- Node.js 22.11 or newer.
+- Android SDK and a supported JDK for local Android builds.
+- A physical Android device for capture and live-stream testing.
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+## Commands
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+- `npm install` — install JavaScript dependencies.
+- `npm start` — start Metro.
+- `npm run android` — build and install on a connected Android device (once the Android project is present).
+- `npm test -- --runInBand` — run unit tests.
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+## Privacy
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+Diagnostic sharing is opt-in. Never include stream keys, passwords, private content or credential-bearing destination URLs in logs or reports.
