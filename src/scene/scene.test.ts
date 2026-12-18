@@ -1,13 +1,15 @@
 import {DEFAULT_STREAM_SCENE, normalizeScene} from './scene';
 
 describe('scene model', () => {
-  it('provides a landscape gameplay scene with camera, private chat placement, and footer layers', () => {
+  it('provides a landscape gameplay preview with camera and chat placeholders plus a footer', () => {
     expect(DEFAULT_STREAM_SCENE.orientation).toBe('landscape');
     expect(DEFAULT_STREAM_SCENE.layers.map(layer => layer.kind)).toEqual([
       'banner', 'text', 'camera', 'chat', 'banner',
     ]);
     expect(DEFAULT_STREAM_SCENE.layers.find(layer => layer.kind === 'camera')?.visible).toBe(true);
     expect(DEFAULT_STREAM_SCENE.layers.find(layer => layer.kind === 'chat')?.visible).toBe(true);
+    expect(DEFAULT_STREAM_SCENE.layers.find(layer => layer.kind === 'chat')?.name).toBe('Viewer chat');
+    expect(DEFAULT_STREAM_SCENE.layers.find(layer => layer.id === 'brand-banner')?.y).toBeLessThan(0.1);
     expect(DEFAULT_STREAM_SCENE.layers.find(layer => layer.id === 'footer-banner')?.y).toBeGreaterThan(0.8);
   });
 
