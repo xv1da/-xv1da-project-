@@ -28,6 +28,19 @@ import {
   type SavedDestination,
 } from './src/native/streaming';
 
+
+const STREAMING_PLATFORMS = [
+  {name: 'TikTok Live', hint: 'Get the stream URL and key from TikTok LIVE Center or your eligible LIVE streaming setup.'},
+  {name: 'Facebook Live', hint: 'Create a live video in Facebook Live Producer and copy its server URL and stream key.'},
+  {name: 'Instagram Live', hint: 'Use Instagram Live Producer where available to obtain the current stream URL and key. Live access depends on account eligibility.'},
+  {name: 'YouTube Live', hint: 'Create or schedule a live stream in YouTube Studio and copy the stream URL and stream key.'},
+  {name: 'Twitch', hint: 'Use your Twitch stream key and the ingest server recommended for your account.'},
+  {name: 'Kick Live', hint: 'Find your stream URL and key in your Kick Creator Dashboard stream settings.'},
+  {name: 'X Live', hint: 'Use the RTMP details provided by an eligible X Media Studio or live-streaming workflow.'},
+  {name: 'Trovo Live', hint: 'Copy the RTMP server and stream key from your Trovo creator/live dashboard.'},
+  {name: 'Custom RTMP', hint: 'Enter the RTMP or RTMPS server URL and stream key supplied by your streaming provider.'},
+] as const;
+
 export default function App() {
   const [debugEnabled, setDebugEnabled] = useState(false);
   const [reportGenerated, setReportGenerated] = useState(false);
@@ -35,6 +48,7 @@ export default function App() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [destinationStatuses, setDestinationStatuses] = useState<Record<string, string>>({});
   const [destinationName, setDestinationName] = useState('');
+  const [selectedPlatform, setSelectedPlatform] = useState<string | null>(null);
   const [serverUrl, setServerUrl] = useState('');
   const [streamKey, setStreamKey] = useState('');
   const [streamStatus, setStreamStatus] = useState('idle');
@@ -119,6 +133,7 @@ export default function App() {
     try {
       const id = await saveStreamingDestination(destinationName, serverUrl, streamKey);
       setDestinationName('');
+      setSelectedPlatform(null);
       setServerUrl('');
       setStreamKey('');
       await refreshDestinations();
@@ -255,8 +270,34 @@ export default function App() {
               </View>
             );
           })}
+          <Text style={styles.label}>Choose a streaming platform</Text>
+          <View style={styles.platformGrid}>
+            {STREAMING_PLATFORMS.map(platform => {
+              const active = selectedPlatform === platform.name;
+              return (
+                <Pressable
+                  key={platform.name}
+                  style={[styles.platformChip, active && styles.platformChipSelected]}
+                  onPress={() => {
+                    setSelectedPlatform(platform.name);
+                    setDestinationName(platform.name);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityState={{selected: active}}>
+                  <Text style={[styles.platformChipText, active && styles.platformChipTextSelected]}>{platform.name}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          {selectedPlatform ? (
+            <Text style={styles.platformHint}>
+              {STREAMING_PLATFORMS.find(platform => platform.name === selectedPlatform)?.hint}
+            </Text>
+          ) : (
+            <Text style={styles.privacy}>Choose a platform to fill in its name, or enter your own destination name.</Text>
+          )}
           <Text style={styles.label}>Destination name</Text>
-          <TextInput value={destinationName} onChangeText={setDestinationName} placeholder="e.g. YouTube Live" placeholderTextColor="#718096" style={styles.input} autoCapitalize="words" />
+          <TextInput value={destinationName} onChangeText={setDestinationName} placeholder="e.g. Kick Live" placeholderTextColor="#718096" style={styles.input} autoCapitalize="words" />
           <Text style={styles.label}>RTMP server URL</Text>
           <TextInput value={serverUrl} onChangeText={setServerUrl} placeholder="rtmps://server.example/live" placeholderTextColor="#718096" style={styles.input} autoCapitalize="none" keyboardType="url" />
           <Text style={styles.label}>Stream key</Text>
@@ -332,6 +373,12 @@ const styles = StyleSheet.create({
   removeText: {color: '#fca5a5', fontSize: 11, fontWeight: '600'},
   empty: {color: '#94a3b8', fontSize: 12, paddingVertical: 6},
   label: {color: '#cbd5e1', fontSize: 11, fontWeight: '700', marginTop: 3},
+  platformGrid: {flexDirection: 'row', flexWrap: 'wrap', gap: 8},
+  platformChip: {borderWidth: 1, borderColor: '#334155', borderRadius: 18, paddingHorizontal: 11, paddingVertical: 9, backgroundColor: '#0b1422'},
+  platformChipSelected: {borderColor: '#60a5fa', backgroundColor: '#18365c'},
+  platformChipText: {color: '#cbd5e1', fontSize: 11, fontWeight: '600'},
+  platformChipTextSelected: {color: '#ffffff'},
+  platformHint: {color: '#93c5fd', fontSize: 11, lineHeight: 17},
   input: {backgroundColor: '#0b1422', borderWidth: 1, borderColor: '#334155', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 11, color: '#f8fafc', fontSize: 13},
   secondaryButton: {borderWidth: 1, borderColor: '#60a5fa', borderRadius: 12, padding: 13, alignItems: 'center'},
   secondaryButtonText: {color: '#bfdbfe', fontSize: 13, fontWeight: '700'},
