@@ -3,6 +3,8 @@ package com.gamestreamhub
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.media.projection.MediaProjectionManager
 import android.os.Build
 import com.facebook.react.bridge.Arguments
@@ -43,6 +45,31 @@ class ScreenStreamingModule(
     val manager = activity.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
     pendingPermissionPromise = promise
     activity.startActivityForResult(manager.createScreenCaptureIntent(), REQUEST_CODE)
+  }
+
+  @ReactMethod
+  fun canDrawOverlays(promise: Promise) {
+    promise.resolve(Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context))
+  }
+
+  @ReactMethod
+  fun requestOverlayPermission(promise: Promise) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context)) {
+      promise.resolve(true)
+      return
+    }
+    val activity = reactApplicationContext.currentActivity
+    if (activity == null) {
+      promise.reject("NO_ACTIVITY", "Open the app before changing overlay permission.")
+      return
+    }
+    try {
+      val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))
+      activity.startActivity(intent)
+      promise.resolve(false)
+    } catch (error: Exception) {
+      promise.reject("OVERLAY_SETTINGS_FAILED", "Android overlay settings could not be opened.", error)
+    }
   }
 
   @ReactMethod
