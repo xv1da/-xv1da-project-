@@ -1,4 +1,5 @@
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
+import SceneEditor from './src/scene/SceneEditor';
 import {
   Alert,
   Dimensions,
@@ -309,10 +310,7 @@ export default function App() {
         </View>
 
         <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Free creator tools</Text>
-          <View style={styles.feature}><Text style={styles.featureIcon}>◎</Text><Text style={styles.featureText}>Multi-platform streaming — free core feature</Text></View>
-          <View style={styles.feature}><Text style={styles.featureIcon}>▦</Text><Text style={styles.featureText}>Custom layouts, banners and overlays — planned free core features</Text></View>
-          <View style={styles.feature}><Text style={styles.featureIcon}>◉</Text><Text style={styles.featureText}>Camera and microphone controls — planned</Text></View>
+          <SceneEditor />
         </View>
 
         <View style={styles.card}>
