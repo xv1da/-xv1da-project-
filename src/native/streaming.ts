@@ -8,6 +8,8 @@ export type SavedDestination = {
 
 type NativeStreamingModule = {
   requestScreenCapture(): Promise<boolean>;
+  canDrawOverlays(): Promise<boolean>;
+  requestOverlayPermission(): Promise<boolean>;
   saveDestination(name: string, serverUrl: string, streamKey: string): Promise<string>;
   listDestinations(): Promise<SavedDestination[]>;
   deleteDestination(id: string): Promise<boolean>;
@@ -25,6 +27,16 @@ export const streamingEvents = nativeStreaming
 
 export function isNativeStreamingAvailable(): boolean {
   return Boolean(nativeStreaming);
+}
+
+export async function canShowPrivateChatOverlay(): Promise<boolean> {
+  if (!nativeStreaming) return false;
+  return nativeStreaming.canDrawOverlays();
+}
+
+export async function requestPrivateChatOverlayPermission(): Promise<boolean> {
+  if (!nativeStreaming) throw new Error('Native Android overlay permissions are not available in this build.');
+  return nativeStreaming.requestOverlayPermission();
 }
 
 export async function requestScreenCapturePermission(): Promise<boolean> {
