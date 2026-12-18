@@ -80,6 +80,25 @@ class ScreenStreamingModule(
   }
 
   @ReactMethod
+  fun saveScene(sceneJson: String, promise: Promise) {
+    try {
+      SceneStore.save(context, sceneJson)
+      promise.resolve(true)
+    } catch (error: Exception) {
+      promise.reject("SCENE_SAVE_FAILED", error.message ?: "Could not save scene.", error)
+    }
+  }
+
+  @ReactMethod
+  fun listScenes(promise: Promise) {
+    try {
+      promise.resolve(SceneStore.list(context))
+    } catch (error: Exception) {
+      promise.reject("SCENE_LIST_FAILED", "Could not load saved scenes.", error)
+    }
+  }
+
+  @ReactMethod
   fun startStream(destinationIds: ReadableArray, width: Int, height: Int, bitrate: Int, fps: Int, promise: Promise) {
     val data = projectionData
     if (data == null || projectionResultCode != Activity.RESULT_OK) {
