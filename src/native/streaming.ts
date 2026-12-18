@@ -13,6 +13,8 @@ type NativeStreamingModule = {
   deleteDestination(id: string): Promise<boolean>;
   startStream(destinationIds: string[], width: number, height: number, bitrate: number, fps: number): Promise<boolean>;
   stopStream(): Promise<boolean>;
+  saveScene(sceneJson: string): Promise<boolean>;
+  listScenes(): Promise<string>;
 };
 
 const nativeStreaming = NativeModules.ScreenStreaming as NativeStreamingModule | undefined;
@@ -51,6 +53,16 @@ export async function startScreenStream(
 ): Promise<boolean> {
   if (!nativeStreaming) throw new Error('Native Android streaming is not available in this build.');
   return nativeStreaming.startStream(destinationIds, options.width, options.height, options.bitrate, options.fps);
+}
+
+export async function saveStreamScene(sceneJson: string): Promise<boolean> {
+  if (!nativeStreaming) throw new Error('Native Android scene storage is not available in this build.');
+  return nativeStreaming.saveScene(sceneJson);
+}
+
+export async function getSavedStreamScenes(): Promise<string> {
+  if (!nativeStreaming) throw new Error('Native Android scene storage is not available in this build.');
+  return nativeStreaming.listScenes();
 }
 
 export async function stopScreenStream(): Promise<boolean> {
