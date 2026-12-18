@@ -10,7 +10,7 @@ export default function SceneEditor() {
   const selected = useMemo(() => scene.layers.find(layer => layer.id === selectedId), [scene.layers, selectedId]);
 
   const updateLayer = (id: string, patch: Partial<SceneLayer>) => {
-    setScene(current => normalizeScene({...current, layers: current.layers.map(layer => layer.id === id ? {...layer, ...patch} : layer}));
+    setScene(current => normalizeScene({...current, layers: current.layers.map(layer => layer.id === id ? {...layer, ...patch} : layer)}));
   };
   const addLayer = (kind: 'text' | 'banner') => {
     const id = kind + '-' + Date.now().toString(36);
