@@ -213,7 +213,7 @@ export default function App() {
             <View style={[styles.statusDot, streamStatus === 'error' ? styles.errorDot : streamStatus === 'connecting' ? styles.liveDot : null]} />
             <Text style={styles.statusText}>{statusLabel}</Text>
           </View>
-          <Text style={styles.body}>Add your own RTMP destinations, select up to three, then approve Android's screen-capture prompt. A destination is only marked connected after its RTMP connection succeeds.</Text>
+          <Text style={styles.body}>Add your own RTMP destinations, select up to three, then approve Android's screen-capture prompt. A destination is only marked connected after its RTMP connection succeeds. Android 10+ can include eligible game audio with your microphone; older Android versions use microphone audio only.</Text>
           {!isNativeStreamingAvailable() ? <Text style={styles.warning}>The native Android streaming module is not available on this platform.</Text> : null}
           {errorMessage ? <Text style={styles.errorText}>{errorMessage}</Text> : null}
           {['connecting', 'stopping', 'error'].includes(streamStatus) || Object.values(destinationStatuses).some(status => status === 'connected') ? (
