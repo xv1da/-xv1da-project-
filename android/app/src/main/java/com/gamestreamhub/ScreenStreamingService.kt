@@ -44,6 +44,7 @@ class ScreenStreamingService : Service() {
       ScreenStreamingModule.emitEvent(EVENT_STREAM, status = "already_running")
       return
     }
+    streamingActive = true
     try {
       val selectedIds = intent.getStringArrayListExtra(EXTRA_DESTINATION_IDS).orEmpty()
       if (selectedIds.isEmpty()) throw IllegalArgumentException("No streaming destinations were selected.")
@@ -179,6 +180,7 @@ class ScreenStreamingService : Service() {
   }
 
   private fun stopStreaming() {
+    streamingActive = false
     if (stopping) return
     stopping = true
     try {
@@ -234,6 +236,8 @@ class ScreenStreamingService : Service() {
   }
 
   companion object {
+    @Volatile var streamingActive: Boolean = false
+      private set
     const val ACTION_START = "com.gamestreamhub.action.START_STREAM"
     const val ACTION_STOP = "com.gamestreamhub.action.STOP_STREAM"
     const val EXTRA_RESULT_CODE = "projection_result_code"
