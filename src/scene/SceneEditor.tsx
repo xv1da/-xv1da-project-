@@ -1,6 +1,6 @@
 import React, {useMemo, useState} from 'react';
 import {Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
-import {DEFAULT_STREAM_SCENE, normalizeScene, type SceneLayer, type StreamScene} from './src/scene/scene';
+import {DEFAULT_STREAM_SCENE, normalizeScene, type SceneLayer, type StreamScene} from './scene';
 
 const cloneDefault = (): StreamScene => JSON.parse(JSON.stringify(DEFAULT_STREAM_SCENE)) as StreamScene;
 
@@ -45,7 +45,7 @@ export default function SceneEditor() {
             layer.kind === 'text' && styles.textLayer,
             layer.kind === 'camera' && styles.cameraLayer,
             layer.kind === 'chat' && styles.chatLayer,
-            {left: (layer.x * 100) + '%', top: (layer.y * 100) + '%', width: (layer.width * 100) + '%', height: (layer.height * 100) + '%', opacity: layer.opacity},
+            {left: `${layer.x * 100}%`, top: `${layer.y * 100}%`, width: `${layer.width * 100}%`, height: `${layer.height * 100}%`, opacity: layer.opacity},
             selectedId === layer.id && styles.selectedLayer,
           ]}>
             <Text numberOfLines={2} style={styles.layerText}>{layer.text || layer.name}</Text>
