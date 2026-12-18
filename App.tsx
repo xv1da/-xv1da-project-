@@ -18,6 +18,8 @@ import {
 } from 'react-native';
 import {addDiagnosticEvent, buildDiagnosticReport, clearDiagnosticEvents} from './src/debug/diagnostics';
 import {
+  canShowPrivateChatOverlay,
+  requestPrivateChatOverlayPermission,
   getStreamingDestinations,
   isNativeStreamingAvailable,
   removeStreamingDestination,
@@ -55,6 +57,7 @@ export default function App() {
   const [streamStatus, setStreamStatus] = useState('idle');
   const [errorMessage, setErrorMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [overlayPermission, setOverlayPermission] = useState(false);
   const platformLabel = useMemo(() => Platform.OS === 'android' ? 'Android' : Platform.OS, []);
 
   const refreshDestinations = useCallback(async () => {
@@ -312,6 +315,29 @@ export default function App() {
             <Text style={styles.secondaryButtonText}>Save Destination Securely</Text>
           </Pressable>
           <Text style={styles.privacy}>Select up to three destinations. Use the server URL and key as separate values. Never share your stream key with anyone.</Text>
+        </View>
+
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>Private player chat HUD</Text>
+          <Text style={styles.body}>This permission allows Android to display a floating panel over a game. Granting it does not start the chat panel or connect a chat provider. The HUD stays disabled during streaming until capture-exclusion tests prove that private messages cannot appear in the viewers' video.</Text>
+          <Text style={styles.small}>Android overlay permission: {overlayPermission ? 'Granted' : 'Not granted'}</Text>
+          <Pressable style={styles.secondaryButton} onPress={async () => {
+            try {
+              const granted = await canShowPrivateChatOverlay();
+              setOverlayPermission(granted);
+              if (!granted) {
+                await requestPrivateChatOverlayPermission();
+                Alert.alert('Allow display over other apps', 'Find GameStream Hub in Android settings and enable its display-over-other-apps permission. Return here and tap Check permission.');
+              } else {
+                Alert.alert('Permission ready', 'Android allows this app to request a floating window. The private chat HUD itself is not active yet.');
+              }
+            } catch {
+              Alert.alert('Permission unavailable', 'Android could not open the overlay permission settings.');
+            }
+          }}>
+            <Text style={styles.secondaryButtonText}>{overlayPermission ? 'Check permission' : 'Prepare chat HUD permission'}</Text>
+          </Pressable>
+          <Text style={styles.privacy}>The private chat HUD is not active yet. No fake viewer messages are shown.</Text>
         </View>
 
         <View style={styles.card}>
