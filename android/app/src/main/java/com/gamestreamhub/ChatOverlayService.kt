@@ -86,7 +86,7 @@ class ChatOverlayService : Service() {
     var downY = 0
     var startX = 0
     var startY = 0
-    root.setOnTouchListener { _, event ->
+    header.setOnTouchListener { _, event ->
       when (event.action) {
         MotionEvent.ACTION_DOWN -> {
           downX = event.rawX.toInt(); downY = event.rawY.toInt()
