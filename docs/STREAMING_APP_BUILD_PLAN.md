@@ -100,3 +100,26 @@ Google Play and Apple App Store approval are external decisions and cannot be gu
 ## Current status
 
 A React Native screen, initial in-memory diagnostic-report foundation, diagnostic unit tests, Android native project scaffold and a GitHub Actions test/debug-APK workflow are committed. The first Android CI build succeeded in run `50136454094` on commit `cfa03fdeeac68bf8eb4c27caa5e482b8ba947b1d`; it uploaded artifact `GameStreamHub-debug-apk` (44.6 MB, expires 2027-03-17). CI success confirms compilation and packaging, not physical-device installation or live RTMP delivery. A TypeScript `tsc --noEmit` check has been added to subsequent CI runs. The audio source now includes eligible game/media playback on Android 10+ plus microphone audio, with microphone-only fallback on older versions; this update is awaiting CI verification. The APK still needs on-device installation and streaming verification. Scene composition, robust reconnect/lifecycle behavior, persistent diagnostics, camera overlays, iOS implementation and store readiness remain outstanding.
+
+
+## Omlet Arcade-inspired overlay requirements (confirmed 2026-12-18)
+
+The user wants the in-game streaming overlay and viewer-facing stream layout to provide the same *type of capabilities* they valued in Omlet Arcade. Build an original GameStream Hub design and assets; do not copy Omlet's proprietary artwork or exact UI.
+
+Required creator/editor capabilities:
+- Full-screen scene/layout editor with draggable, resizable, repositionable and hide/show layers; save and reuse multiple scenes.
+- Theme/skin presets, custom branding image/logo, watermark, social handles/links and a custom viewer message.
+- Camera or gallery-image layer with position/size controls and camera enable/disable.
+- Text, image, banner and frame layers; support welcome/farewell messages and configurable on-screen notices.
+- Viewer-facing event widgets, including a donations/supporters board where the connected platform exposes permitted event data. Do not fabricate donation events or claim every platform supplies them.
+- Preview the composed scene before going live, and verify that the exact same composition is rendered into the encoded RTMP video.
+- A floating in-game control bubble/panel, with stream status/viewer count when available, chat access, microphone/camera controls, bitrate/connection health, drawing/annotation and a privacy shield that temporarily hides sensitive screen content.
+- Streamer-side chat must remain readable while the game is foregrounded. Use a user-consented Android overlay permission, with movable/resizable/transparency controls and a way to dismiss it.
+- Stream delay and per-platform welcome/chat/event capabilities only where the chosen output/provider actually supports them.
+
+Product constraints:
+- Keep creator layouts, themes and multistream functionality free; no paid overlay packs or paywalled editor features.
+- Chat and event integrations are provider-specific and require official access/authentication where applicable. Implement and test providers individually; never imply universal chat/donation support.
+- Do not mark the overlay complete until the user can edit a scene, see the real preview, view the same overlay on a second device receiving the live stream, and read a test viewer message while gameplay is foregrounded.
+
+This is an original implementation target inspired by the historical Omlet Arcade feature set, not a promise of identical proprietary software.
