@@ -190,7 +190,7 @@ class ScreenStreamingService : Service() {
         runCatching { current.stopStream() }
         runCatching { current.release() }
       }
-      sceneOverlay?.let { runCatching { it.release() } }
+      // MultiStream.release() releases its GL filters and their view-render jobs.
       sceneOverlay = null
       stream = null
       projection?.stop()
