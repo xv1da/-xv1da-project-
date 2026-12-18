@@ -91,9 +91,12 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
 export function normalizeScene(scene: StreamScene): StreamScene {
   const seen = new Set<string>();
   const layers = scene.layers
-    .filter(layer => Boolean(layer.id) && !seen.has(layer.id) && LAYER_KINDS.includes(layer.kind))
-    .map(layer => {
+    .filter(layer => {
+      if (!layer.id || seen.has(layer.id) || !LAYER_KINDS.includes(layer.kind)) return false;
       seen.add(layer.id);
+      return true;
+    })
+    .map(layer => {
       const width = clamp(Number.isFinite(layer.width) ? layer.width : 0.1, 0.02, 1);
       const height = clamp(Number.isFinite(layer.height) ? layer.height : 0.1, 0.02, 1);
       return {
