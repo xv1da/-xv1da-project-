@@ -1,0 +1,124 @@
+import React, {useMemo, useState} from 'react';
+import {Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
+import {DEFAULT_STREAM_SCENE, normalizeScene, type SceneLayer, type StreamScene} from './src/scene/scene';
+
+const cloneDefault = (): StreamScene => JSON.parse(JSON.stringify(DEFAULT_STREAM_SCENE)) as StreamScene;
+
+export default function SceneEditor() {
+  const [scene, setScene] = useState<StreamScene>(cloneDefault);
+  const [selectedId, setSelectedId] = useState(scene.layers[0]?.id ?? '');
+  const selected = useMemo(() => scene.layers.find(layer => layer.id === selectedId), [scene.layers, selectedId]);
+
+  const updateLayer = (id: string, patch: Partial<SceneLayer>) => {
+    setScene(current => normalizeScene({...current, layers: current.layers.map(layer => layer.id === id ? {...layer, ...patch} : layer}));
+  };
+  const addLayer = (kind: 'text' | 'banner') => {
+    const id = kind + '-' + Date.now().toString(36);
+    const layer: SceneLayer = {
+      id, kind, name: kind === 'banner' ? 'New banner' : 'New text',
+      visible: true, x: 0.12, y: kind === 'banner' ? 0.2 : 0.32,
+      width: 0.76, height: kind === 'banner' ? 0.1 : 0.06,
+      rotation: 0, opacity: 1, text: kind === 'banner' ? 'YOUR BANNER' : 'Your text',
+    };
+    setScene(current => ({...current, layers: [...current.layers, layer]}));
+    setSelectedId(id);
+  };
+  const nudge = (dx: number, dy: number) => {
+    if (!selected) return;
+    updateLayer(selected.id, {x: selected.x + dx, y: selected.y + dy});
+  };
+  const resize = (amount: number) => {
+    if (!selected) return;
+    updateLayer(selected.id, {width: selected.width + amount, height: selected.height + amount * 0.35});
+  };
+
+  return (
+    <View style={styles.wrap}>
+      <Text style={styles.heading}>Scene & overlay editor</Text>
+      <Text style={styles.help}>Build your layout before going live. Select a layer to edit it.</Text>
+      <View style={styles.previewHeader}><Text style={styles.previewLabel}>PORTRAIT SCENE PREVIEW</Text><Text style={styles.previewTag}>EDITOR ONLY</Text></View>
+      <View style={styles.canvas}>
+        {scene.layers.filter(layer => layer.visible).map(layer => (
+          <Pressable key={layer.id} onPress={() => setSelectedId(layer.id)} style={[
+            styles.layer,
+            layer.kind === 'banner' && styles.bannerLayer,
+            layer.kind === 'text' && styles.textLayer,
+            layer.kind === 'camera' && styles.cameraLayer,
+            layer.kind === 'chat' && styles.chatLayer,
+            {left: (layer.x * 100) + '%', top: (layer.y * 100) + '%', width: (layer.width * 100) + '%', height: (layer.height * 100) + '%', opacity: layer.opacity},
+            selectedId === layer.id && styles.selectedLayer,
+          ]}>
+            <Text numberOfLines={2} style={styles.layerText}>{layer.text || layer.name}</Text>
+          </Pressable>
+        ))}
+      </View>
+      <View style={styles.actions}>
+        <Pressable style={styles.action} onPress={() => addLayer('text')}><Text style={styles.actionText}>+ Add text</Text></Pressable>
+        <Pressable style={styles.action} onPress={() => addLayer('banner')}><Text style={styles.actionText}>+ Add banner</Text></Pressable>
+      </View>
+      <Text style={styles.label}>LAYERS</Text>
+      {scene.layers.map(layer => (
+        <Pressable key={layer.id} onPress={() => setSelectedId(layer.id)} style={[styles.layerRow, selectedId === layer.id && styles.layerRowSelected]}>
+          <Text style={styles.layerName}>{layer.name}</Text>
+          <Text style={styles.layerState}>{layer.visible ? 'Shown' : 'Hidden'}</Text>
+          <Pressable onPress={() => updateLayer(layer.id, {visible: !layer.visible})}><Text style={styles.link}>{layer.visible ? 'Hide' : 'Show'}</Text></Pressable>
+        </Pressable>
+      ))}
+      {selected ? (
+        <View style={styles.controls}>
+          <Text style={styles.label}>EDIT: {selected.name.toUpperCase()}</Text>
+          <TextInput value={selected.text ?? ''} onChangeText={text => updateLayer(selected.id, {text})} placeholder="Layer text" placeholderTextColor="#8492a6" style={styles.input} />
+          <Text style={styles.help}>Move layer</Text>
+          <View style={styles.pad}>
+            <Pressable style={styles.control} onPress={() => nudge(0, -0.02)}><Text style={styles.controlText}>↑</Text></Pressable>
+            <View style={styles.padRow}>
+              <Pressable style={styles.control} onPress={() => nudge(-0.02, 0)}><Text style={styles.controlText}>←</Text></Pressable>
+              <Pressable style={styles.control} onPress={() => nudge(0, 0.02)}><Text style={styles.controlText}>↓</Text></Pressable>
+              <Pressable style={styles.control} onPress={() => nudge(0.02, 0)}><Text style={styles.controlText}>→</Text></Pressable>
+            </View>
+          </View>
+          <View style={styles.actions}>
+            <Pressable style={styles.action} onPress={() => resize(-0.03)}><Text style={styles.actionText}>− Smaller</Text></Pressable>
+            <Pressable style={styles.action} onPress={() => resize(0.03)}><Text style={styles.actionText}>+ Larger</Text></Pressable>
+            <Pressable style={styles.action} onPress={() => updateLayer(selected.id, {opacity: Math.max(0.2, selected.opacity - 0.2)})}><Text style={styles.actionText}>− Opacity</Text></Pressable>
+            <Pressable style={styles.action} onPress={() => updateLayer(selected.id, {opacity: Math.min(1, selected.opacity + 0.2)})}><Text style={styles.actionText}>+ Opacity</Text></Pressable>
+          </View>
+        </View>
+      ) : null}
+      <Text style={styles.note}>This is an interactive editor preview only. The saved scene is currently held in app memory; native video compositing and persistent scene saving are the next integration steps. Camera, image, chat and event layers are not rendered into the broadcast yet.</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: {gap: 10},
+  heading: {color: '#f8fafc', fontSize: 17, fontWeight: '700'},
+  help: {color: '#a7b3c7', fontSize: 12, lineHeight: 17},
+  previewHeader: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'},
+  previewLabel: {color: '#93c5fd', fontSize: 10, fontWeight: '800', letterSpacing: 1},
+  previewTag: {color: '#fcd34d', fontSize: 9, fontWeight: '800'},
+  canvas: {width: '100%', aspectRatio: 9 / 16, backgroundColor: '#080d18', borderRadius: 12, borderWidth: 1, borderColor: '#42516a', overflow: 'hidden', position: 'relative'},
+  layer: {position: 'absolute', justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: 'transparent', padding: 2},
+  selectedLayer: {borderColor: '#60a5fa', borderStyle: 'dashed'},
+  bannerLayer: {backgroundColor: '#173b68', borderRadius: 5},
+  textLayer: {backgroundColor: 'rgba(15,23,42,0.72)'},
+  cameraLayer: {backgroundColor: '#334155', borderRadius: 8},
+  chatLayer: {backgroundColor: 'rgba(30,41,59,0.9)', borderRadius: 5},
+  layerText: {color: '#ffffff', fontSize: 10, fontWeight: '800', textAlign: 'center'},
+  actions: {flexDirection: 'row', flexWrap: 'wrap', gap: 7},
+  action: {backgroundColor: '#1b3150', borderWidth: 1, borderColor: '#38577e', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 9},
+  actionText: {color: '#dbeafe', fontSize: 11, fontWeight: '700'},
+  label: {color: '#93c5fd', fontSize: 10, fontWeight: '800', letterSpacing: 0.8, marginTop: 3},
+  layerRow: {flexDirection: 'row', alignItems: 'center', gap: 8, padding: 9, borderRadius: 8, backgroundColor: '#0b1422'},
+  layerRowSelected: {borderWidth: 1, borderColor: '#60a5fa'},
+  layerName: {color: '#e2e8f0', fontSize: 12, fontWeight: '600', flex: 1},
+  layerState: {color: '#94a3b8', fontSize: 10},
+  link: {color: '#7dd3fc', fontSize: 11, fontWeight: '700', padding: 3},
+  controls: {backgroundColor: '#0b1422', borderRadius: 10, padding: 10, gap: 9},
+  input: {backgroundColor: '#111b2b', borderWidth: 1, borderColor: '#334155', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 9, color: '#f8fafc', fontSize: 12},
+  pad: {alignItems: 'center', gap: 5},
+  padRow: {flexDirection: 'row', gap: 5},
+  control: {minWidth: 42, alignItems: 'center', justifyContent: 'center', padding: 9, backgroundColor: '#1b3150', borderRadius: 8},
+  controlText: {color: '#fff', fontSize: 16, fontWeight: '800'},
+  note: {color: '#fcd34d', fontSize: 10, lineHeight: 15},
+});
