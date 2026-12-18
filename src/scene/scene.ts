@@ -1,0 +1,117 @@
+export type SceneLayerKind = 'text' | 'image' | 'camera' | 'banner' | 'chat' | 'event';
+
+export type SceneLayer = {
+  id: string;
+  kind: SceneLayerKind;
+  name: string;
+  visible: boolean;
+  /** Normalized coordinates (0..1) relative to the encoded canvas. */
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  rotation: number;
+  opacity: number;
+  text?: string;
+  assetUri?: string;
+};
+
+export type StreamScene = {
+  id: string;
+  name: string;
+  /** Portrait or landscape output canvas. */
+  orientation: 'portrait' | 'landscape';
+  backgroundColor: string;
+  layers: SceneLayer[];
+};
+
+export const DEFAULT_STREAM_SCENE: StreamScene = {
+  id: 'default-gameplay',
+  name: 'Gameplay overlay',
+  orientation: 'portrait',
+  backgroundColor: '#080D18',
+  layers: [
+    {
+      id: 'brand-banner',
+      kind: 'banner',
+      name: 'Top banner',
+      visible: true,
+      x: 0.04,
+      y: 0.035,
+      width: 0.92,
+      height: 0.085,
+      rotation: 0,
+      opacity: 0.92,
+      text: 'YOUR STREAM NAME',
+    },
+    {
+      id: 'stream-label',
+      kind: 'text',
+      name: 'Stream label',
+      visible: true,
+      x: 0.05,
+      y: 0.135,
+      width: 0.7,
+      height: 0.045,
+      rotation: 0,
+      opacity: 1,
+      text: 'LIVE GAMEPLAY',
+    },
+    {
+      id: 'camera-frame',
+      kind: 'camera',
+      name: 'Camera frame',
+      visible: false,
+      x: 0.68,
+      y: 0.72,
+      width: 0.27,
+      height: 0.2,
+      rotation: 0,
+      opacity: 1,
+    },
+    {
+      id: 'viewer-chat',
+      kind: 'chat',
+      name: 'Viewer chat',
+      visible: false,
+      x: 0.04,
+      y: 0.68,
+      width: 0.55,
+      height: 0.24,
+      rotation: 0,
+      opacity: 0.88,
+    },
+  ],
+};
+
+const LAYER_KINDS: SceneLayerKind[] = ['text', 'image', 'camera', 'banner', 'chat', 'event'];
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+/** Keep imported/editor values inside the encoded canvas and reject malformed layers. */
+export function normalizeScene(scene: StreamScene): StreamScene {
+  const seen = new Set<string>();
+  const layers = scene.layers
+    .filter(layer => Boolean(layer.id) && !seen.has(layer.id) && LAYER_KINDS.includes(layer.kind))
+    .map(layer => {
+      seen.add(layer.id);
+      const width = clamp(Number.isFinite(layer.width) ? layer.width : 0.1, 0.02, 1);
+      const height = clamp(Number.isFinite(layer.height) ? layer.height : 0.1, 0.02, 1);
+      return {
+        ...layer,
+        x: clamp(Number.isFinite(layer.x) ? layer.x : 0, 0, 1 - width),
+        y: clamp(Number.isFinite(layer.y) ? layer.y : 0, 0, 1 - height),
+        width,
+        height,
+        rotation: clamp(Number.isFinite(layer.rotation) ? layer.rotation : 0, -180, 180),
+        opacity: clamp(Number.isFinite(layer.opacity) ? layer.opacity : 1, 0, 1),
+        name: String(layer.name || layer.kind).slice(0, 48),
+        ...(layer.text === undefined ? {} : {text: layer.text.slice(0, 240)}),
+      };
+    });
+  return {
+    ...scene,
+    name: String(scene.name || 'Untitled scene').slice(0, 48),
+    backgroundColor: /^#[0-9A-Fa-f]{6}$/.test(scene.backgroundColor) ? scene.backgroundColor : '#080D18',
+    layers,
+  };
+}
