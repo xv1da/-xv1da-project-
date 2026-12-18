@@ -11,13 +11,19 @@ export default function SceneEditor() {
   const [selectedId, setSelectedId] = useState(scene.layers[0]?.id ?? '');
   const [savedScenes, setSavedScenes] = useState<StreamScene[]>([]);
   const [saving, setSaving] = useState(false);
+  const [activeSceneId, setActiveSceneId] = useState(scene.id);
 
   useEffect(() => {
     getSavedStreamScenes().then(json => {
       const parsed = JSON.parse(json) as StreamScene[];
       setSavedScenes(parsed.map(normalizeScene));
       const current = parsed.find(item => item.id === scene.id);
-      if (current) setScene(normalizeScene(current));
+      if (current) {
+        const restored = normalizeScene(current);
+        setScene(restored);
+        setActiveSceneId(restored.id);
+        setSelectedId(restored.layers[0]?.id ?? '');
+      }
     }).catch(() => undefined);
   }, []);
 
@@ -26,6 +32,7 @@ export default function SceneEditor() {
     try {
       await saveStreamScene(JSON.stringify(scene));
       setSavedScenes(current => [...current.filter(item => item.id !== scene.id), scene]);
+      setActiveSceneId(scene.id);
       Alert.alert('Scene saved', 'Your layout is saved on this device and can be loaded again.');
     } catch {
       Alert.alert('Could not save scene', 'Scene storage is unavailable. Please try again on the Android app.');
@@ -37,8 +44,22 @@ export default function SceneEditor() {
   const loadScene = (saved: StreamScene) => {
     const restored = normalizeScene(saved);
     setScene(restored);
+    setActiveSceneId(restored.id);
     setSelectedId(restored.layers[0]?.id ?? '');
   };
+  const createLayout = () => {
+    const id = 'layout-' + Date.now().toString(36);
+    const next: StreamScene = normalizeScene({
+      ...scene,
+      id,
+      name: 'New layout',
+      layers: scene.layers.map((layer, index) => ({...layer, id: id + '-layer-' + index})),
+    });
+    setScene(next);
+    setActiveSceneId(id);
+    setSelectedId(next.layers[0]?.id ?? '');
+  };
+
   const selected = useMemo(() => scene.layers.find(layer => layer.id === selectedId), [scene.layers, selectedId]);
 
   const updateLayer = (id: string, patch: Partial<SceneLayer>) => {
@@ -68,6 +89,8 @@ export default function SceneEditor() {
     <View style={styles.wrap}>
       <Text style={styles.heading}>Scene & overlay editor</Text>
       <Text style={styles.help}>Build your layout before going live. Select a layer to edit it.</Text>
+      <Text style={styles.label}>LAYOUT NAME</Text>
+      <TextInput value={scene.name} onChangeText={name => setScene(current => ({...current, name: name.slice(0, 48)}))} placeholder="Name this layout" placeholderTextColor="#8492a6" style={styles.input} />
       <View style={styles.previewHeader}><Text style={styles.previewLabel}>PORTRAIT SCENE PREVIEW</Text><Text style={styles.previewTag}>EDITOR ONLY</Text></View>
       <View style={styles.canvas}>
         {scene.layers.filter(layer => layer.visible).map(layer => (
@@ -85,6 +108,7 @@ export default function SceneEditor() {
         ))}
       </View>
       <View style={styles.actions}>
+        <Pressable style={styles.action} onPress={createLayout}><Text style={styles.actionText}>+ New layout</Text></Pressable>
         <Pressable style={styles.action} disabled={saving} onPress={saveCurrentScene}><Text style={styles.actionText}>{saving ? 'Saving…' : 'Save layout'}</Text></Pressable>
         <Pressable style={styles.action} onPress={() => addLayer('text')}><Text style={styles.actionText}>+ Add text</Text></Pressable>
         <Pressable style={styles.action} onPress={() => addLayer('banner')}><Text style={styles.actionText}>+ Add banner</Text></Pressable>
@@ -93,7 +117,7 @@ export default function SceneEditor() {
         <View style={styles.savedScenes}>
           <Text style={styles.label}>SAVED LAYOUTS</Text>
           <View style={styles.actions}>
-            {savedScenes.map(saved => <Pressable key={saved.id} style={styles.action} onPress={() => loadScene(saved)}><Text style={styles.actionText}>{saved.name}</Text></Pressable>)}
+            {savedScenes.map(saved => <Pressable key={saved.id} style={[styles.action, activeSceneId === saved.id && styles.activeScene]} onPress={() => loadScene(saved)}><Text style={styles.actionText}>{saved.name}</Text></Pressable>)}
           </View>
         </View>
       ) : null}
@@ -148,6 +172,7 @@ const styles = StyleSheet.create({
   layerText: {color: '#ffffff', fontSize: 10, fontWeight: '800', textAlign: 'center'},
   actions: {flexDirection: 'row', flexWrap: 'wrap', gap: 7},
   savedScenes: {gap: 6},
+  activeScene: {borderColor: '#60a5fa', backgroundColor: '#24466f'},
   action: {backgroundColor: '#1b3150', borderWidth: 1, borderColor: '#38577e', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 9},
   actionText: {color: '#dbeafe', fontSize: 11, fontWeight: '700'},
   label: {color: '#93c5fd', fontSize: 10, fontWeight: '800', letterSpacing: 0.8, marginTop: 3},
