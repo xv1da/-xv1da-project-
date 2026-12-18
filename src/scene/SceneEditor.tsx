@@ -41,11 +41,17 @@ export default function SceneEditor() {
     }
   };
 
-  const loadScene = (saved: StreamScene) => {
+  const loadScene = async (saved: StreamScene) => {
     const restored = normalizeScene(saved);
-    setScene(restored);
-    setActiveSceneId(restored.id);
-    setSelectedId(restored.layers[0]?.id ?? '');
+    try {
+      await saveStreamScene(JSON.stringify(restored));
+      setScene(restored);
+      setSavedScenes(current => [...current.filter(item => item.id !== restored.id), restored]);
+      setActiveSceneId(restored.id);
+      setSelectedId(restored.layers[0]?.id ?? '');
+    } catch {
+      Alert.alert('Could not activate layout', 'The selected layout could not be saved as the active streaming layout.');
+    }
   };
   const createLayout = () => {
     const id = 'layout-' + Date.now().toString(36);
