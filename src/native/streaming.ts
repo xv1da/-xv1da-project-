@@ -10,6 +10,8 @@ type NativeStreamingModule = {
   requestScreenCapture(): Promise<boolean>;
   canDrawOverlays(): Promise<boolean>;
   requestOverlayPermission(): Promise<boolean>;
+  startPrivateChatHud(): Promise<boolean>;
+  stopPrivateChatHud(): Promise<boolean>;
   saveDestination(name: string, serverUrl: string, streamKey: string): Promise<string>;
   listDestinations(): Promise<SavedDestination[]>;
   deleteDestination(id: string): Promise<boolean>;
@@ -37,6 +39,16 @@ export async function canShowPrivateChatOverlay(): Promise<boolean> {
 export async function requestPrivateChatOverlayPermission(): Promise<boolean> {
   if (!nativeStreaming) throw new Error('Native Android overlay permissions are not available in this build.');
   return nativeStreaming.requestOverlayPermission();
+}
+
+export async function startPrivateChatHud(): Promise<boolean> {
+  if (!nativeStreaming) throw new Error('Native Android streaming is not available in this build.');
+  return nativeStreaming.startPrivateChatHud();
+}
+
+export async function stopPrivateChatHud(): Promise<boolean> {
+  if (!nativeStreaming) throw new Error('Native Android streaming is not available in this build.');
+  return nativeStreaming.stopPrivateChatHud();
 }
 
 export async function requestScreenCapturePermission(): Promise<boolean> {
