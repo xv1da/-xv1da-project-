@@ -20,6 +20,8 @@ import {addDiagnosticEvent, buildDiagnosticReport, clearDiagnosticEvents} from '
 import {
   canShowPrivateChatOverlay,
   requestPrivateChatOverlayPermission,
+  startPrivateChatHud,
+  stopPrivateChatHud,
   getStreamingDestinations,
   isNativeStreamingAvailable,
   removeStreamingDestination,
@@ -58,6 +60,7 @@ export default function App() {
   const [errorMessage, setErrorMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [overlayPermission, setOverlayPermission] = useState(false);
+  const [chatHudOpen, setChatHudOpen] = useState(false);
   const platformLabel = useMemo(() => Platform.OS === 'android' ? 'Android' : Platform.OS, []);
 
   const refreshDestinations = useCallback(async () => {
@@ -337,7 +340,22 @@ export default function App() {
           }}>
             <Text style={styles.secondaryButtonText}>{overlayPermission ? 'Check permission' : 'Prepare chat HUD permission'}</Text>
           </Pressable>
-          <Text style={styles.privacy}>The private chat HUD is not active yet. No fake viewer messages are shown.</Text>
+          <Pressable style={styles.secondaryButton} disabled={!overlayPermission || streamStatus === 'connecting' || Object.values(destinationStatuses).some(status => status === 'connected')} onPress={async () => {
+            try {
+              if (chatHudOpen) {
+                await stopPrivateChatHud();
+                setChatHudOpen(false);
+              } else {
+                await startPrivateChatHud();
+                setChatHudOpen(true);
+              }
+            } catch (error) {
+              Alert.alert('Private HUD unavailable', error instanceof Error ? error.message : 'Android could not open the HUD.');
+            }
+          }}>
+            <Text style={styles.secondaryButtonText}>{chatHudOpen ? 'Close floating chat preview' : 'Open floating chat preview'}</Text>
+          </Pressable>
+          <Text style={styles.privacy}>This is a movable on-device HUD shell, not connected chat. It displays no invented messages and is blocked while a stream is active. Capture-exclusion still requires physical-device verification before allowing it during gameplay.</Text>
         </View>
 
         <View style={styles.card}>
