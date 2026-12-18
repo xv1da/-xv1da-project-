@@ -7,11 +7,24 @@ import org.json.JSONObject
 object SceneStore {
   private const val PREFS = "gamestream_hub_scenes"
   private const val KEY_SCENES = "saved_scenes"
+  private const val KEY_ACTIVE_SCENE = "active_scene_id"
 
   @Synchronized
   fun list(context: Context): String =
     context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
       .getString(KEY_SCENES, "[]") ?: "[]"
+
+  @Synchronized
+  fun active(context: Context): String? {
+    val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    val scenes = JSONArray(list(context))
+    val activeId = prefs.getString(KEY_ACTIVE_SCENE, null)
+    for (index in 0 until scenes.length()) {
+      val scene = scenes.getJSONObject(index)
+      if (scene.optString("id") == activeId) return scene.toString()
+    }
+    return if (scenes.length() > 0) scenes.getJSONObject(scenes.length() - 1).toString() else null
+  }
 
   @Synchronized
   fun save(context: Context, sceneJson: String) {
@@ -32,7 +45,7 @@ object SceneStore {
     }
     if (!replaced) updated.put(scene)
     check(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-      .edit().putString(KEY_SCENES, updated.toString()).commit()) {
+      .edit().putString(KEY_SCENES, updated.toString()).putString(KEY_ACTIVE_SCENE, id).commit()) {
       "Could not write saved scenes."
     }
   }
