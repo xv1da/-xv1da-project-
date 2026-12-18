@@ -94,10 +94,10 @@ export default function SceneEditor() {
   return (
     <View style={styles.wrap}>
       <Text style={styles.heading}>Scene & overlay editor</Text>
-      <Text style={styles.help}>Build your layout before going live. Select a layer to edit it.</Text>
+      <Text style={styles.help}>Arrange the viewer-facing graphics for landscape gameplay. Your game screen stays clear while these graphics are composited into the broadcast.</Text>
       <Text style={styles.label}>LAYOUT NAME</Text>
       <TextInput value={scene.name} onChangeText={name => setScene(current => ({...current, name: name.slice(0, 48)}))} placeholder="Name this layout" placeholderTextColor="#8492a6" style={styles.input} />
-      <View style={styles.previewHeader}><Text style={styles.previewLabel}>PORTRAIT SCENE PREVIEW</Text><Text style={styles.previewTag}>EDITOR ONLY</Text></View>
+      <View style={styles.previewHeader}><Text style={styles.previewLabel}>LANDSCAPE GAMEPLAY · 16:9</Text><Text style={styles.previewTag}>EDITOR ONLY</Text></View>
       <View style={styles.canvas}>
         {scene.layers.filter(layer => layer.visible).map(layer => (
           <Pressable key={layer.id} onPress={() => setSelectedId(layer.id)} style={[
@@ -109,7 +109,7 @@ export default function SceneEditor() {
             {left: `${layer.x * 100}%`, top: `${layer.y * 100}%`, width: `${layer.width * 100}%`, height: `${layer.height * 100}%`, opacity: layer.opacity},
             selectedId === layer.id && styles.selectedLayer,
           ]}>
-            <Text numberOfLines={2} style={styles.layerText}>{layer.text || layer.name}</Text>
+            <Text numberOfLines={2} style={styles.layerText}>{layer.kind === 'chat' ? 'PLAYER CHAT · PRIVATE' : layer.kind === 'camera' ? 'CAMERA · VIEWERS' : layer.text || layer.name}</Text>
           </Pressable>
         ))}
       </View>
@@ -156,7 +156,7 @@ export default function SceneEditor() {
           </View>
         </View>
       ) : null}
-      <Text style={styles.note}>The active saved layout is applied to the outgoing video when you start streaming. Text and banner layers are supported now; image, camera, chat and event layers are not yet rendered into the broadcast.</Text>
+      <Text style={styles.note}>Viewer graphics: the top banner, footer and text are intended for the broadcast only; they do not cover your game screen. The camera box is currently a placement preview, not a live camera feed. The private chat box is shown here for layout planning only and is not sent to viewers; the in-game floating chat HUD still needs its separate native overlay and live chat connection.</Text>
     </View>
   );
 }
@@ -168,13 +168,13 @@ const styles = StyleSheet.create({
   previewHeader: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'},
   previewLabel: {color: '#93c5fd', fontSize: 10, fontWeight: '800', letterSpacing: 1},
   previewTag: {color: '#fcd34d', fontSize: 9, fontWeight: '800'},
-  canvas: {width: '100%', aspectRatio: 9 / 16, backgroundColor: '#080d18', borderRadius: 12, borderWidth: 1, borderColor: '#42516a', overflow: 'hidden', position: 'relative'},
+  canvas: {width: '100%', aspectRatio: 16 / 9, backgroundColor: '#080d18', borderRadius: 12, borderWidth: 1, borderColor: '#42516a', overflow: 'hidden', position: 'relative'},
   layer: {position: 'absolute', justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: 'transparent', padding: 2},
   selectedLayer: {borderColor: '#60a5fa', borderStyle: 'dashed'},
   bannerLayer: {backgroundColor: '#173b68', borderRadius: 5},
   textLayer: {backgroundColor: 'rgba(15,23,42,0.72)'},
-  cameraLayer: {backgroundColor: '#334155', borderRadius: 8},
-  chatLayer: {backgroundColor: 'rgba(30,41,59,0.9)', borderRadius: 5},
+  cameraLayer: {backgroundColor: '#334155', borderRadius: 8, borderColor: '#93c5fd', borderStyle: 'dashed'},
+  chatLayer: {backgroundColor: 'rgba(15,23,42,0.96)', borderRadius: 5, borderColor: '#4ade80', borderStyle: 'dashed'},
   layerText: {color: '#ffffff', fontSize: 10, fontWeight: '800', textAlign: 'center'},
   actions: {flexDirection: 'row', flexWrap: 'wrap', gap: 7},
   savedScenes: {gap: 6},
