@@ -1,11 +1,14 @@
 import {DEFAULT_STREAM_SCENE, normalizeScene} from './scene';
 
 describe('scene model', () => {
-  it('provides a starter gameplay scene with optional camera and chat layers', () => {
+  it('provides a landscape gameplay scene with camera, private chat placement, and footer layers', () => {
+    expect(DEFAULT_STREAM_SCENE.orientation).toBe('landscape');
     expect(DEFAULT_STREAM_SCENE.layers.map(layer => layer.kind)).toEqual([
-      'banner', 'text', 'camera', 'chat',
+      'banner', 'text', 'camera', 'chat', 'banner',
     ]);
-    expect(DEFAULT_STREAM_SCENE.layers.find(layer => layer.kind === 'camera')?.visible).toBe(false);
+    expect(DEFAULT_STREAM_SCENE.layers.find(layer => layer.kind === 'camera')?.visible).toBe(true);
+    expect(DEFAULT_STREAM_SCENE.layers.find(layer => layer.kind === 'chat')?.visible).toBe(true);
+    expect(DEFAULT_STREAM_SCENE.layers.find(layer => layer.id === 'footer-banner')?.y).toBeGreaterThan(0.8);
   });
 
   it('clamps layers to the encoded canvas and bounds opacity and rotation', () => {
