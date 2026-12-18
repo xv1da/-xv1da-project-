@@ -65,10 +65,12 @@ export default function App() {
       }
       if (event.status === 'stopped' || event.status === 'screen_capture_stopped') {
         if (debugEnabled) addDiagnosticEvent('Stream stopped');
+        setDestinationStatuses({});
         setStreamStatus('stopped');
       }
       if (event.status === 'error') {
         if (debugEnabled) addDiagnosticEvent('Streaming service error');
+        setDestinationStatuses({});
         setStreamStatus('error');
         setErrorMessage(event.message || 'The streaming service could not start.');
       }
@@ -150,6 +152,8 @@ export default function App() {
     }
     setBusy(true);
     setErrorMessage('');
+    setDestinationStatuses({});
+    setStreamStatus('connecting');
     try {
       if (Platform.OS === 'android') {
         const permissions = [PermissionsAndroid.PERMISSIONS.RECORD_AUDIO];
@@ -171,6 +175,7 @@ export default function App() {
         fps: 30,
       });
     } catch (error) {
+      setDestinationStatuses({});
       setStreamStatus('error');
       setErrorMessage(error instanceof Error ? error.message : 'Could not start streaming.');
     } finally {
