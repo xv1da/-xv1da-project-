@@ -14,6 +14,7 @@ import android.os.Build
 import android.os.IBinder
 import com.pedro.common.ConnectChecker
 import com.pedro.encoder.input.sources.audio.MicrophoneSource
+import com.pedro.encoder.input.sources.audio.MixAudioSource
 import com.pedro.encoder.input.sources.video.NoVideoSource
 import com.pedro.encoder.input.sources.video.ScreenSource
 import com.pedro.library.multiple.MultiStream
@@ -60,6 +61,13 @@ class ScreenStreamingService : Service() {
 
       destinationIds = selectedIds
       val checkers: Array<ConnectChecker> = Array(endpoints.size) { index -> DestinationChecker(destinationIds[index]) }
+      // Android 10+ supports capturing eligible game/media playback together with the microphone.
+      // Older Android versions retain microphone-only audio.
+      val audioSource = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        MixAudioSource(activeProjection)
+      } else {
+        MicrophoneSource()
+      }
       val multiStream = MultiStream(
         this,
         checkers,
@@ -67,7 +75,7 @@ class ScreenStreamingService : Service() {
         null,
         null,
         NoVideoSource(),
-        MicrophoneSource()
+        audioSource
       )
       stream = multiStream
 
