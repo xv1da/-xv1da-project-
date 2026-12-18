@@ -73,6 +73,29 @@ class ScreenStreamingModule(
   }
 
   @ReactMethod
+  fun startPrivateChatHud(promise: Promise) {
+    if (ScreenStreamingService.streamingActive) {
+      promise.reject("STREAM_ACTIVE", "The private HUD is disabled during streaming until capture privacy is verified.")
+      return
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(context)) {
+      promise.reject("OVERLAY_PERMISSION_REQUIRED", "Allow display over other apps before opening the private HUD.")
+      return
+    }
+    try {
+      context.startService(Intent(context, ChatOverlayService::class.java))
+      promise.resolve(true)
+    } catch (error: Exception) {
+      promise.reject("HUD_START_FAILED", "Android could not open the private HUD.", error)
+    }
+  }
+
+  @ReactMethod
+  fun stopPrivateChatHud(promise: Promise) {
+    promise.resolve(context.stopService(Intent(context, ChatOverlayService::class.java)))
+  }
+
+  @ReactMethod
   fun saveDestination(name: String, serverUrl: String, streamKey: String, promise: Promise) {
     try {
       val id = DestinationCredentialStore.save(context, name, serverUrl, streamKey)
