@@ -3,6 +3,8 @@ apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
 
 react {
+    // Package the JS bundle in debug APKs so testers do not need Metro or a computer.
+    debuggableVariants = []
     autolinkLibrariesWithApp()
 }
 
