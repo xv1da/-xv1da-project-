@@ -17,7 +17,7 @@ export default function SceneEditor() {
     getSavedStreamScenes().then(json => {
       const parsed = JSON.parse(json) as StreamScene[];
       setSavedScenes(parsed.map(normalizeScene));
-      const current = parsed.find(item => item.id === scene.id);
+      const current = parsed.find(item => item.id === DEFAULT_STREAM_SCENE.id);
       if (current) {
         const restored = normalizeScene(current);
         setScene(restored);
