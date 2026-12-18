@@ -150,7 +150,7 @@ export default function SceneEditor() {
           </View>
         </View>
       ) : null}
-      <Text style={styles.note}>Layouts can now be saved on this Android device and loaded again. This preview is not yet composited into the live video. Camera, image, chat and event layers are not rendered into the broadcast yet.</Text>
+      <Text style={styles.note}>The active saved layout is applied to the outgoing video when you start streaming. Text and banner layers are supported now; image, camera, chat and event layers are not yet rendered into the broadcast.</Text>
     </View>
   );
 }
