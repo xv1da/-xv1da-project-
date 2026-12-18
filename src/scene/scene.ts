@@ -26,7 +26,7 @@ export type StreamScene = {
 };
 
 export const DEFAULT_STREAM_SCENE: StreamScene = {
-  id: 'default-gameplay',
+  id: 'default-gameplay-landscape',
   name: 'Gameplay overlay',
   orientation: 'landscape',
   backgroundColor: '#080D18',
