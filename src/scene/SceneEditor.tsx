@@ -1,4 +1,6 @@
-import React, {useMemo, useState} from 'react';
+import React, {useEffect, useMemo, useState} from 'react';
+import {Alert} from 'react-native';
+import {getSavedStreamScenes, saveStreamScene} from '../native/streaming';
 import {Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {DEFAULT_STREAM_SCENE, normalizeScene, type SceneLayer, type StreamScene} from './scene';
 
@@ -7,6 +9,36 @@ const cloneDefault = (): StreamScene => JSON.parse(JSON.stringify(DEFAULT_STREAM
 export default function SceneEditor() {
   const [scene, setScene] = useState<StreamScene>(cloneDefault);
   const [selectedId, setSelectedId] = useState(scene.layers[0]?.id ?? '');
+  const [savedScenes, setSavedScenes] = useState<StreamScene[]>([]);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    getSavedStreamScenes().then(json => {
+      const parsed = JSON.parse(json) as StreamScene[];
+      setSavedScenes(parsed.map(normalizeScene));
+      const current = parsed.find(item => item.id === scene.id);
+      if (current) setScene(normalizeScene(current));
+    }).catch(() => undefined);
+  }, []);
+
+  const saveCurrentScene = async () => {
+    setSaving(true);
+    try {
+      await saveStreamScene(JSON.stringify(scene));
+      setSavedScenes(current => [...current.filter(item => item.id !== scene.id), scene]);
+      Alert.alert('Scene saved', 'Your layout is saved on this device and can be loaded again.');
+    } catch {
+      Alert.alert('Could not save scene', 'Scene storage is unavailable. Please try again on the Android app.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const loadScene = (saved: StreamScene) => {
+    const restored = normalizeScene(saved);
+    setScene(restored);
+    setSelectedId(restored.layers[0]?.id ?? '');
+  };
   const selected = useMemo(() => scene.layers.find(layer => layer.id === selectedId), [scene.layers, selectedId]);
 
   const updateLayer = (id: string, patch: Partial<SceneLayer>) => {
@@ -53,9 +85,18 @@ export default function SceneEditor() {
         ))}
       </View>
       <View style={styles.actions}>
+        <Pressable style={styles.action} disabled={saving} onPress={saveCurrentScene}><Text style={styles.actionText}>{saving ? 'Saving…' : 'Save layout'}</Text></Pressable>
         <Pressable style={styles.action} onPress={() => addLayer('text')}><Text style={styles.actionText}>+ Add text</Text></Pressable>
         <Pressable style={styles.action} onPress={() => addLayer('banner')}><Text style={styles.actionText}>+ Add banner</Text></Pressable>
       </View>
+      {savedScenes.length > 0 ? (
+        <View style={styles.savedScenes}>
+          <Text style={styles.label}>SAVED LAYOUTS</Text>
+          <View style={styles.actions}>
+            {savedScenes.map(saved => <Pressable key={saved.id} style={styles.action} onPress={() => loadScene(saved)}><Text style={styles.actionText}>{saved.name}</Text></Pressable>)}
+          </View>
+        </View>
+      ) : null}
       <Text style={styles.label}>LAYERS</Text>
       {scene.layers.map(layer => (
         <Pressable key={layer.id} onPress={() => setSelectedId(layer.id)} style={[styles.layerRow, selectedId === layer.id && styles.layerRowSelected]}>
@@ -85,7 +126,7 @@ export default function SceneEditor() {
           </View>
         </View>
       ) : null}
-      <Text style={styles.note}>This is an interactive editor preview only. The saved scene is currently held in app memory; native video compositing and persistent scene saving are the next integration steps. Camera, image, chat and event layers are not rendered into the broadcast yet.</Text>
+      <Text style={styles.note}>Layouts can now be saved on this Android device and loaded again. This preview is not yet composited into the live video. Camera, image, chat and event layers are not rendered into the broadcast yet.</Text>
     </View>
   );
 }
@@ -106,6 +147,7 @@ const styles = StyleSheet.create({
   chatLayer: {backgroundColor: 'rgba(30,41,59,0.9)', borderRadius: 5},
   layerText: {color: '#ffffff', fontSize: 10, fontWeight: '800', textAlign: 'center'},
   actions: {flexDirection: 'row', flexWrap: 'wrap', gap: 7},
+  savedScenes: {gap: 6},
   action: {backgroundColor: '#1b3150', borderWidth: 1, borderColor: '#38577e', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 9},
   actionText: {color: '#dbeafe', fontSize: 11, fontWeight: '700'},
   label: {color: '#93c5fd', fontSize: 10, fontWeight: '800', letterSpacing: 0.8, marginTop: 3},
