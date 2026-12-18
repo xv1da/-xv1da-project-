@@ -17,6 +17,7 @@ import com.pedro.encoder.input.sources.audio.MicrophoneSource
 import com.pedro.encoder.input.sources.audio.MixAudioSource
 import com.pedro.encoder.input.sources.video.NoVideoSource
 import com.pedro.encoder.input.sources.video.ScreenSource
+import com.pedro.encoder.input.gl.render.filters.ViewFilterRender
 import com.pedro.library.multiple.MultiStream
 import com.pedro.library.multiple.MultiType
 
@@ -26,6 +27,7 @@ class ScreenStreamingService : Service() {
   private var projection: MediaProjection? = null
   private var destinationIds: List<String> = emptyList()
   private var stopping = false
+  private var sceneOverlay: ViewFilterRender? = null
 
   override fun onBind(intent: Intent?): IBinder? = null
 
@@ -97,6 +99,7 @@ class ScreenStreamingService : Service() {
       }
       multiStream.changeVideoSource(ScreenSource(applicationContext, activeProjection, projectionCallback))
       multiStream.getGlInterface().setCameraOrientation(0)
+      attachSavedSceneOverlay(multiStream, width, height)
 
       endpoints.indices.forEach { index ->
         // Stream URLs include private keys; disable verbose protocol logging.
@@ -115,6 +118,24 @@ class ScreenStreamingService : Service() {
       )
       stopStreaming()
     }
+  }
+
+  private fun attachSavedSceneOverlay(multiStream: MultiStream, width: Int, height: Int) {
+    val sceneJson = SceneStore.active(this) ?: return
+    val overlayView = SceneOverlayView(this, sceneJson)
+    val widthSpec = android.view.View.MeasureSpec.makeMeasureSpec(width, android.view.View.MeasureSpec.EXACTLY)
+    val heightSpec = android.view.View.MeasureSpec.makeMeasureSpec(height, android.view.View.MeasureSpec.EXACTLY)
+    overlayView.measure(widthSpec, heightSpec)
+    overlayView.layout(0, 0, width, height)
+    val filter = ViewFilterRender().apply {
+      setPreviewSize(width, height)
+      setScale(100f, 100f)
+      setPosition(0f, 0f)
+      targetFps = 15
+      view = overlayView
+    }
+    multiStream.getGlInterface().addFilter(filter)
+    sceneOverlay = filter
   }
 
   private fun getProjectionIntent(intent: Intent): Intent? {
@@ -169,6 +190,8 @@ class ScreenStreamingService : Service() {
         runCatching { current.stopStream() }
         runCatching { current.release() }
       }
+      sceneOverlay?.let { runCatching { it.release() } }
+      sceneOverlay = null
       stream = null
       projection?.stop()
       projection = null
