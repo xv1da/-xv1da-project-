@@ -14,6 +14,7 @@ export type SceneLayer = {
   opacity: number;
   text?: string;
   assetUri?: string;
+  backgroundColor?: string;
 };
 
 export type StreamScene = {
@@ -121,7 +122,10 @@ export function normalizeScene(scene: StreamScene): StreamScene {
         rotation: clamp(Number.isFinite(layer.rotation) ? layer.rotation : 0, -180, 180),
         opacity: clamp(Number.isFinite(layer.opacity) ? layer.opacity : 1, 0, 1),
         name: String(layer.name || layer.kind).slice(0, 48),
-        ...(layer.text === undefined ? {} : {text: layer.text.slice(0, 240)}),
+        ...(layer.text === undefined ? {} : {text: String(layer.text).slice(0, 240)}),
+        ...(typeof layer.backgroundColor === 'string' && /^#[0-9A-Fa-f]{6}$/.test(layer.backgroundColor)
+          ? {backgroundColor: layer.backgroundColor}
+          : {}),
       };
     });
   return {
