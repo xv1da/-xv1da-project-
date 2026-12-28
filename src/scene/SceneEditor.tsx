@@ -130,7 +130,7 @@ export default function SceneEditor() {
             layer.kind === 'text' && styles.textLayer,
             layer.kind === 'camera' && styles.cameraLayer,
             layer.kind === 'chat' && styles.chatLayer,
-            {left: `${layer.x * 100}%`, top: `${layer.y * 100}%`, width: `${layer.width * 100}%`, height: `${layer.height * 100}%`, opacity: layer.opacity},
+            {left: `${layer.x * 100}%`, top: `${layer.y * 100}%`, width: `${layer.width * 100}%`, height: `${layer.height * 100}%`, opacity: layer.opacity, transform: [{rotate: `${layer.rotation}deg`}]},
             selectedId === layer.id && styles.selectedLayer,
           ]}>
             <Text numberOfLines={2} style={styles.layerText}>{layer.kind === 'chat' ? 'PLAYER CHAT · PRIVATE' : layer.kind === 'camera' ? 'CAMERA · VIEWERS' : layer.text || layer.name}</Text>
