@@ -2,6 +2,7 @@ import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import SceneEditor from './src/scene/SceneEditor';
 import {
   Alert,
+  AppState,
   Dimensions,
   PermissionsAndroid,
   Platform,
@@ -62,6 +63,25 @@ export default function App() {
   const [overlayPermission, setOverlayPermission] = useState(false);
   const [chatHudOpen, setChatHudOpen] = useState(false);
   const platformLabel = useMemo(() => Platform.OS === 'android' ? 'Android' : Platform.OS, []);
+
+  const refreshOverlayPermission = useCallback(async () => {
+    if (Platform.OS !== 'android' || !isNativeStreamingAvailable()) return;
+    try {
+      const granted = await canShowPrivateChatOverlay();
+      setOverlayPermission(granted);
+      if (!granted) setChatHudOpen(false);
+    } catch {
+      setOverlayPermission(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshOverlayPermission();
+    const subscription = AppState.addEventListener('change', state => {
+      if (state === 'active') refreshOverlayPermission();
+    });
+    return () => subscription.remove();
+  }, [refreshOverlayPermission]);
 
   const refreshDestinations = useCallback(async () => {
     if (!isNativeStreamingAvailable()) return;
@@ -330,9 +350,9 @@ export default function App() {
               setOverlayPermission(granted);
               if (!granted) {
                 await requestPrivateChatOverlayPermission();
-                Alert.alert('Allow display over other apps', 'Find GameStream Hub in Android settings and enable its display-over-other-apps permission. Return here and tap Check permission.');
+                Alert.alert('Allow display over other apps', 'Find GameStream Hub in Android settings and enable its display-over-other-apps permission. Return to GameStream Hub; permission status will refresh automatically.');
               } else {
-                Alert.alert('Permission ready', 'Android allows this app to request a floating window. The private chat HUD itself is not active yet.');
+                Alert.alert('Permission ready', 'Android allows the floating chat preview to open. It is only a movable preview shell and is not connected to live viewer chat.');
               }
             } catch {
               Alert.alert('Permission unavailable', 'Android could not open the overlay permission settings.');
