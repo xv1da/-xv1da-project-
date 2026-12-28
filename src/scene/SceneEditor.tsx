@@ -1,4 +1,4 @@
-import React, {useEffect, useMemo, useState} from 'react';
+import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {Alert} from 'react-native';
 import {getSavedStreamScenes, saveStreamScene} from '../native/streaming';
 import {PanResponder, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
@@ -13,6 +13,7 @@ export default function SceneEditor() {
   const [saving, setSaving] = useState(false);
   const [activeSceneId, setActiveSceneId] = useState(scene.id);
   const [canvasSize, setCanvasSize] = useState({width: 0, height: 0});
+  const dragStart = useRef<Record<string, {x: number; y: number}>>({});
 
   useEffect(() => {
     getSavedStreamScenes().then(json => {
@@ -107,14 +108,20 @@ export default function SceneEditor() {
           const dragResponder = PanResponder.create({
             onStartShouldSetPanResponder: () => true,
             onMoveShouldSetPanResponder: () => true,
-            onPanResponderGrant: () => setSelectedId(layer.id),
+            onPanResponderGrant: () => {
+              dragStart.current[layer.id] = {x: layer.x, y: layer.y};
+              setSelectedId(layer.id);
+            },
             onPanResponderMove: (_event, gesture) => {
-              if (canvasSize.width <= 0 || canvasSize.height <= 0) return;
+              const origin = dragStart.current[layer.id];
+              if (!origin || canvasSize.width <= 0 || canvasSize.height <= 0) return;
               updateLayer(layer.id, {
-                x: Math.max(0, Math.min(1 - layer.width, layer.x + gesture.dx / canvasSize.width)),
-                y: Math.max(0, Math.min(1 - layer.height, layer.y + gesture.dy / canvasSize.height)),
+                x: Math.max(0, Math.min(1 - layer.width, origin.x + gesture.dx / canvasSize.width)),
+                y: Math.max(0, Math.min(1 - layer.height, origin.y + gesture.dy / canvasSize.height)),
               });
             },
+            onPanResponderRelease: () => { delete dragStart.current[layer.id]; },
+            onPanResponderTerminate: () => { delete dragStart.current[layer.id]; },
           });
           return (
           <Pressable key={layer.id} {...dragResponder.panHandlers} onPress={() => setSelectedId(layer.id)} style={[
