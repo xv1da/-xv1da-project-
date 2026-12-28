@@ -1,7 +1,7 @@
 import React, {useEffect, useMemo, useState} from 'react';
 import {Alert} from 'react-native';
 import {getSavedStreamScenes, saveStreamScene} from '../native/streaming';
-import {Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
+import {PanResponder, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {DEFAULT_STREAM_SCENE, normalizeScene, type SceneLayer, type StreamScene} from './scene';
 
 const cloneDefault = (): StreamScene => JSON.parse(JSON.stringify(DEFAULT_STREAM_SCENE)) as StreamScene;
@@ -12,6 +12,7 @@ export default function SceneEditor() {
   const [savedScenes, setSavedScenes] = useState<StreamScene[]>([]);
   const [saving, setSaving] = useState(false);
   const [activeSceneId, setActiveSceneId] = useState(scene.id);
+  const [canvasSize, setCanvasSize] = useState({width: 0, height: 0});
 
   useEffect(() => {
     getSavedStreamScenes().then(json => {
@@ -94,13 +95,29 @@ export default function SceneEditor() {
   return (
     <View style={styles.wrap}>
       <Text style={styles.heading}>Scene & overlay editor</Text>
-      <Text style={styles.help}>Arrange the viewer-facing graphics for landscape gameplay. Your game screen stays clear while these graphics are composited into the broadcast.</Text>
+      <Text style={styles.help}>Drag layers directly on the landscape preview, or use the precise movement controls below. These graphics are intended for the viewer broadcast, not over your game screen.</Text>
       <Text style={styles.label}>LAYOUT NAME</Text>
       <TextInput value={scene.name} onChangeText={name => setScene(current => ({...current, name: name.slice(0, 48)}))} placeholder="Name this layout" placeholderTextColor="#8492a6" style={styles.input} />
       <View style={styles.previewHeader}><Text style={styles.previewLabel}>LANDSCAPE GAMEPLAY · 16:9</Text><Text style={styles.previewTag}>EDITOR ONLY</Text></View>
-      <View style={styles.canvas}>
-        {scene.layers.filter(layer => layer.visible).map(layer => (
-          <Pressable key={layer.id} onPress={() => setSelectedId(layer.id)} style={[
+      <View style={styles.canvas} onLayout={event => {
+        const {width, height} = event.nativeEvent.layout;
+        setCanvasSize({width, height});
+      }}>
+        {scene.layers.filter(layer => layer.visible).map(layer => {
+          const dragResponder = PanResponder.create({
+            onStartShouldSetPanResponder: () => true,
+            onMoveShouldSetPanResponder: () => true,
+            onPanResponderGrant: () => setSelectedId(layer.id),
+            onPanResponderMove: (_event, gesture) => {
+              if (canvasSize.width <= 0 || canvasSize.height <= 0) return;
+              updateLayer(layer.id, {
+                x: Math.max(0, Math.min(1 - layer.width, layer.x + gesture.dx / canvasSize.width)),
+                y: Math.max(0, Math.min(1 - layer.height, layer.y + gesture.dy / canvasSize.height)),
+              });
+            },
+          });
+          return (
+          <Pressable key={layer.id} {...dragResponder.panHandlers} onPress={() => setSelectedId(layer.id)} style={[
             styles.layer,
             layer.kind === 'banner' && styles.bannerLayer,
             layer.kind === 'text' && styles.textLayer,
@@ -111,7 +128,8 @@ export default function SceneEditor() {
           ]}>
             <Text numberOfLines={2} style={styles.layerText}>{layer.kind === 'chat' ? 'PLAYER CHAT · PRIVATE' : layer.kind === 'camera' ? 'CAMERA · VIEWERS' : layer.text || layer.name}</Text>
           </Pressable>
-        ))}
+          );
+        })}
       </View>
       <View style={styles.actions}>
         <Pressable style={styles.action} onPress={createLayout}><Text style={styles.actionText}>+ New layout</Text></Pressable>
@@ -156,7 +174,7 @@ export default function SceneEditor() {
           </View>
         </View>
       ) : null}
-      <Text style={styles.note}>Viewer graphics: the top banner, footer and text are intended for the broadcast only; they do not cover your game screen. The camera box is currently a placement preview, not a live camera feed. The private chat box is shown here for layout planning only and is not sent to viewers; the in-game floating chat HUD still needs its separate native overlay and live chat connection.</Text>
+      <Text style={styles.note}>Drag any visible layer on the preview to position it. Viewer graphics: the top banner, footer and text are intended for the broadcast only; they do not cover your game screen. The camera box is currently a placement preview, not a live camera feed. The private chat box is shown here for layout planning only and is not sent to viewers; the in-game floating chat HUD still needs its separate native overlay and live chat connection.</Text>
     </View>
   );
 }
