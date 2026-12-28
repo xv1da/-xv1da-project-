@@ -101,11 +101,11 @@ Google Play and Apple App Store approval are external decisions and cannot be gu
 
 The native Android project, MediaProjection/RootEncoder streaming service, encrypted destination credential storage, local scene storage, landscape scene editor, text/banner stream rendering, opt-in in-memory diagnostic report, and GitHub Actions debug-APK workflow are present on `feature/native-streaming-rebuild`.
 
-Latest previously verified Android build:
-- Commit: `63688e8584cb580e04455c6ab92447940b98e89c`.
-- Workflow run: [50312697642](https://github.com/xv1da/-xv1da-project-/actions/runs/50312697642).
+Latest verified Android build:
+- Branch head: `1a90f11a189596e36eedcbc6ee78343b1007a3`.
+- Workflow run: [52252669964](https://github.com/xv1da/-xv1da-project-/actions/runs/52252669964), completed successfully on 2026-12-28.
 - Unit tests, lint, TypeScript typecheck, Android debug APK build and artifact upload all succeeded.
-- Artifact: `GameStreamHub-debug-apk`, approximately 45.2 MB, expires 2027-03-25.
+- Artifact: `GameStreamHub-debug-apk`, 45,165,020 bytes (approximately 45.2 MB), expires 2027-03-28.
 - This confirms CI compilation and packaging only. It does not prove installation, working screen capture, successful RTMP delivery, audio quality, overlay privacy or performance on a physical phone.
 
 Follow-up changes on this branch refresh Android overlay permission when the app returns from Settings, correct the stale permission-ready message, and improve the scene editor's direct manipulation. The editor now records the layer's drag origin to avoid cumulative movement errors, exposes rotation and delete controls, and the native text/banner renderer applies each layer's rotation. The latest branch head (`1a90f11a189596e36eedcbc6ee78343b1007a3`) passed the full Android CI workflow on 2026-12-28: unit tests, lint, TypeScript typecheck, debug APK build and artifact upload all succeeded. Artifact: `GameStreamHub-debug-apk`, approximately 45.2 MB, workflow run [52252669964](https://github.com/xv1da/-xv1da-project-/actions/runs/52252669964), expires 2027-03-28. This confirms build/package success only; physical-device installation and streaming behavior remain unverified.
