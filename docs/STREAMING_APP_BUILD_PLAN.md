@@ -97,29 +97,35 @@ The first diagnostics implementation is intentionally small: events are held in 
 
 Google Play and Apple App Store approval are external decisions and cannot be guaranteed by source code or CI. Release signing requires owner-controlled credentials. No signing keys, passwords, store account credentials or API secrets should be committed to this repository.
 
-## Current status
+## Current status — audited 2026-12-28
 
-A React Native screen, initial in-memory diagnostic-report foundation, diagnostic unit tests, Android native project scaffold and a GitHub Actions test/debug-APK workflow are committed. The first Android CI build succeeded in run `50136454094` on commit `cfa03fdeeac68bf8eb4c27caa5e482b8ba947b1d`; it uploaded artifact `GameStreamHub-debug-apk` (44.6 MB, expires 2027-03-17). CI success confirms compilation and packaging, not physical-device installation or live RTMP delivery. A TypeScript `tsc --noEmit` check has been added to subsequent CI runs. The audio source now includes eligible game/media playback on Android 10+ plus microphone audio, with microphone-only fallback on older versions; this update is awaiting CI verification. The APK still needs on-device installation and streaming verification. Scene composition, robust reconnect/lifecycle behavior, persistent diagnostics, camera overlays, iOS implementation and store readiness remain outstanding.
+The native Android project, MediaProjection/RootEncoder streaming service, encrypted destination credential storage, local scene storage, landscape scene editor, text/banner stream rendering, opt-in in-memory diagnostic report, and GitHub Actions debug-APK workflow are present on `feature/native-streaming-rebuild`.
 
+Latest previously verified Android build:
+- Commit: `63688e8584cb580e04455c6ab92447940b98e89c`.
+- Workflow run: [50312697642](https://github.com/xv1da/-xv1da-project-/actions/runs/50312697642).
+- Unit tests, lint, TypeScript typecheck, Android debug APK build and artifact upload all succeeded.
+- Artifact: `GameStreamHub-debug-apk`, approximately 45.2 MB, expires 2027-03-25.
+- This confirms CI compilation and packaging only. It does not prove installation, working screen capture, successful RTMP delivery, audio quality, overlay privacy or performance on a physical phone.
 
-## Omlet Arcade-inspired overlay requirements (confirmed 2026-12-18)
+A follow-up code change now refreshes Android overlay permission when the app returns from Settings and corrects the stale permission-ready message. Its own CI run must pass before it is considered a verified build.
 
-The user wants the in-game streaming overlay and viewer-facing stream layout to provide the same *type of capabilities* they valued in Omlet Arcade. Build an original GameStream Hub design and assets; do not copy Omlet's proprietary artwork or exact UI.
+### Implemented but limited
+- RTMP/RTMPS destination configuration supports up to three saved outputs; platform entries are manual server/key presets, not OAuth integrations.
+- Android MediaProjection screen capture and RootEncoder multi-output publishing are wired in the native service, but actual live delivery and reconnect behavior have not been validated on hardware.
+- Audio uses microphone plus eligible playback capture on Android 10+ where supported, with older-version fallback; game compatibility and audio mix still need testing.
+- The 16:9 landscape editor can save/load scenes and edit text/banner layers. The stream renderer currently draws only text and banner layers. Camera, image, chat and event layers are not yet composited into the broadcast.
+- The floating private chat panel is only a movable preview shell. It has no provider connection and no real viewer messages. It is deliberately blocked while streaming because private-window exclusion from MediaProjection has not been proven on the user's device.
+- Diagnostics are opt-in and privacy-filtered but currently in-memory only; persistent logs, crash traces, device/OS details, encoder metrics and destination health telemetry are outstanding.
 
-Required creator/editor capabilities:
-- Full-screen scene/layout editor with draggable, resizable, repositionable and hide/show layers; save and reuse multiple scenes.
-- Theme/skin presets, custom branding image/logo, watermark, social handles/links and a custom viewer message.
-- Camera or gallery-image layer with position/size controls and camera enable/disable.
-- Text, image, banner and frame layers; support welcome/farewell messages and configurable on-screen notices.
-- Viewer-facing event widgets, including a donations/supporters board where the connected platform exposes permitted event data. Do not fabricate donation events or claim every platform supplies them.
-- Preview the composed scene before going live, and verify that the exact same composition is rendered into the encoded RTMP video.
-- A floating in-game control bubble/panel, with stream status/viewer count when available, chat access, microphone/camera controls, bitrate/connection health, drawing/annotation and a privacy shield that temporarily hides sensitive screen content.
-- Streamer-side chat must remain readable while the game is foregrounded. Use a user-consented Android overlay permission, with movable/resizable/transparency controls and a way to dismiss it.
-- Stream delay and per-platform welcome/chat/event capabilities only where the chosen output/provider actually supports them.
+### Outstanding work before beta acceptance
+1. Validate APK installation and app launch on the user's realme C67 and at least one additional Android device.
+2. Verify one RTMP destination end-to-end, then two simultaneous destinations, including audio, landscape orientation, stop/restart and network failure.
+3. Complete native camera composition, image assets, draggable/resizable scene layers and consistent preview-to-broadcast rendering.
+4. Select and implement at least one official chat provider integration; do not fabricate messages. Then validate private chat visibility while gameplay is foregrounded and prove that it never leaks into the viewer stream before enabling the HUD during a broadcast.
+5. Add robust reconnection, foreground/background lifecycle handling, thermal/battery safeguards, persistent diagnostics and device-side smoke/instrumentation tests.
+6. Review dependency audit findings and update dependencies selectively, without unverified breaking upgrades.
+7. Complete privacy policy, permission disclosures, release signing, store assets and a separate iOS ReplayKit implementation. Store approval remains an external decision.
 
-Product constraints:
-- Keep creator layouts, themes and multistream functionality free; no paid overlay packs or paywalled editor features.
-- Chat and event integrations are provider-specific and require official access/authentication where applicable. Implement and test providers individually; never imply universal chat/donation support.
-- Do not mark the overlay complete until the user can edit a scene, see the real preview, view the same overlay on a second device receiving the live stream, and read a test viewer message while gameplay is foregrounded.
-
-This is an original implementation target inspired by the historical Omlet Arcade feature set, not a promise of identical proprietary software.
+### Repository hygiene
+The branch contains native Android build files, the debug keystore used for debug APK signing, platform reference files and some legacy image assets. Keep required build/signing inputs and iOS reference material; do not delete files solely because they are not imported by the Android JavaScript bundle. Review each legacy asset against actual references before removal. The default `main` branch remains untouched.
