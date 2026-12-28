@@ -55,6 +55,9 @@ class SceneOverlayView(context: Context, sceneJson: String) : View(context) {
       bounds.set(left, top, right, bottom)
 
       val opacity = (layer.optDouble("opacity", 1.0) * 255.0).toInt().coerceIn(0, 255)
+      canvas.save()
+      val rotation = layer.optDouble("rotation", 0.0).toFloat().coerceIn(-180f, 180f)
+      canvas.rotate(rotation, bounds.centerX(), bounds.centerY())
       backgroundPaint.color = if (kind == "banner") Color.argb(opacity, 23, 59, 104)
         else Color.argb((opacity * 0.72f).toInt(), 15, 23, 42)
       canvas.drawRoundRect(bounds, 10f, 10f, backgroundPaint)
@@ -75,6 +78,7 @@ class SceneOverlayView(context: Context, sceneJson: String) : View(context) {
         canvas.drawText(text, 0f, 0f, textPaint)
         canvas.restore()
       }
+      canvas.restore()
     }
   }
 }
