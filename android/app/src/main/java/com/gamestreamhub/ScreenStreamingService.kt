@@ -164,8 +164,8 @@ class ScreenStreamingService : Service() {
       Notification.Builder(this)
     }
       .setSmallIcon(R.mipmap.ic_launcher)
-      .setContentTitle("GameStream Hub is live")
-      .setContentText("Screen capture is active. Open the app to manage your stream.")
+      .setContentTitle("GameStream Hub stream session")
+      .setContentText("Screen capture is active. Connecting to your selected destinations.")
       .setCategory(Notification.CATEGORY_SERVICE)
       .setOngoing(true)
       .build()
