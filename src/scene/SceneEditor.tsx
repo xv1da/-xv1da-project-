@@ -176,8 +176,15 @@ export default function SceneEditor() {
           <View style={styles.actions}>
             <Pressable style={styles.action} onPress={() => resize(-0.03)}><Text style={styles.actionText}>− Smaller</Text></Pressable>
             <Pressable style={styles.action} onPress={() => resize(0.03)}><Text style={styles.actionText}>+ Larger</Text></Pressable>
+            <Pressable style={styles.action} onPress={() => updateLayer(selected.id, {rotation: Math.max(-180, selected.rotation - 15)})}><Text style={styles.actionText}>↶ Rotate</Text></Pressable>
+            <Pressable style={styles.action} onPress={() => updateLayer(selected.id, {rotation: Math.min(180, selected.rotation + 15)})}><Text style={styles.actionText}>↷ Rotate</Text></Pressable>
             <Pressable style={styles.action} onPress={() => updateLayer(selected.id, {opacity: Math.max(0.2, selected.opacity - 0.2)})}><Text style={styles.actionText}>− Opacity</Text></Pressable>
             <Pressable style={styles.action} onPress={() => updateLayer(selected.id, {opacity: Math.min(1, selected.opacity + 0.2)})}><Text style={styles.actionText}>+ Opacity</Text></Pressable>
+            <Pressable style={[styles.action, styles.deleteAction]} onPress={() => {
+              const remaining = scene.layers.filter(layer => layer.id !== selected.id);
+              setScene(current => ({...current, layers: remaining}));
+              setSelectedId(remaining[0]?.id ?? '');
+            }}><Text style={styles.deleteText}>Delete layer</Text></Pressable>
           </View>
         </View>
       ) : null}
@@ -204,6 +211,8 @@ const styles = StyleSheet.create({
   actions: {flexDirection: 'row', flexWrap: 'wrap', gap: 7},
   savedScenes: {gap: 6},
   activeScene: {borderColor: '#60a5fa', backgroundColor: '#24466f'},
+  deleteAction: {borderColor: '#7f1d1d', backgroundColor: '#3b1118'},
+  deleteText: {color: '#fecaca', fontSize: 11, fontWeight: '700'},
   action: {backgroundColor: '#1b3150', borderWidth: 1, borderColor: '#38577e', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 9},
   actionText: {color: '#dbeafe', fontSize: 11, fontWeight: '700'},
   label: {color: '#93c5fd', fontSize: 10, fontWeight: '800', letterSpacing: 0.8, marginTop: 3},
