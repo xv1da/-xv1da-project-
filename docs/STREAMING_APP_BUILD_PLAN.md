@@ -108,13 +108,13 @@ Latest previously verified Android build:
 - Artifact: `GameStreamHub-debug-apk`, approximately 45.2 MB, expires 2027-03-25.
 - This confirms CI compilation and packaging only. It does not prove installation, working screen capture, successful RTMP delivery, audio quality, overlay privacy or performance on a physical phone.
 
-A follow-up code change now refreshes Android overlay permission when the app returns from Settings and corrects the stale permission-ready message. Its own CI run must pass before it is considered a verified build.
+Follow-up changes on this branch refresh Android overlay permission when the app returns from Settings, correct the stale permission-ready message, and improve the scene editor's direct manipulation. The editor now records the layer's drag origin to avoid cumulative movement errors, exposes rotation and delete controls, and the native text/banner renderer applies each layer's rotation. These latest commits are awaiting their own CI result; they are not yet a verified installable build.
 
 ### Implemented but limited
 - RTMP/RTMPS destination configuration supports up to three saved outputs; platform entries are manual server/key presets, not OAuth integrations.
 - Android MediaProjection screen capture and RootEncoder multi-output publishing are wired in the native service, but actual live delivery and reconnect behavior have not been validated on hardware.
 - Audio uses microphone plus eligible playback capture on Android 10+ where supported, with older-version fallback; game compatibility and audio mix still need testing.
-- The 16:9 landscape editor can save/load scenes and edit text/banner layers. The stream renderer currently draws only text and banner layers. Camera, image, chat and event layers are not yet composited into the broadcast.
+- The 16:9 landscape editor can save/load scenes, drag/select layers, nudge, resize, rotate, change opacity, hide/show and delete layers, and edit text/banner content. The native renderer currently draws only text and banner layers (including their rotation). Camera, image, chat and event layers are not yet composited into the broadcast.
 - The floating private chat panel is only a movable preview shell. It has no provider connection and no real viewer messages. It is deliberately blocked while streaming because private-window exclusion from MediaProjection has not been proven on the user's device.
 - Diagnostics are opt-in and privacy-filtered but currently in-memory only; persistent logs, crash traces, device/OS details, encoder metrics and destination health telemetry are outstanding.
 
@@ -129,3 +129,8 @@ A follow-up code change now refreshes Android overlay permission when the app re
 
 ### Repository hygiene
 The branch contains native Android build files, the debug keystore used for debug APK signing, platform reference files and some legacy image assets. Keep required build/signing inputs and iOS reference material; do not delete files solely because they are not imported by the Android JavaScript bundle. Review each legacy asset against actual references before removal. The default `main` branch remains untouched.
+
+
+### OmniRoute integration boundary
+
+The separate `xv1da/OmniRoute` repository is an AI/API gateway, not an RTMP relay, video encoder, or live-chat provider. It must not sit in the media path or receive stream keys. A future optional AI helper may use an owner-deployed OmniRoute endpoint for layout suggestions and troubleshooting, but that requires a deployed endpoint, server-side credentials, explicit privacy controls and a defined API contract. Until those exist, GameStream Hub remains usable without OmniRoute and no gateway credentials are embedded in the APK.
