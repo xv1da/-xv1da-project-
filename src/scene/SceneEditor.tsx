@@ -88,6 +88,13 @@ export default function SceneEditor() {
     if (!selected) return;
     updateLayer(selected.id, {x: selected.x + dx, y: selected.y + dy});
   };
+  const cycleLayerColor = () => {
+    if (!selected) return;
+    const palette = ['#173B68', '#7C2D12', '#14532D', '#581C87', '#0F172A', '#9F1239'];
+    const current = selected.backgroundColor ?? (selected.kind === 'banner' ? '#173B68' : '#0F172A');
+    const index = palette.indexOf(current.toUpperCase());
+    updateLayer(selected.id, {backgroundColor: palette[(index + 1) % palette.length]});
+  };
   const resize = (amount: number) => {
     if (!selected) return;
     updateLayer(selected.id, {width: selected.width + amount, height: selected.height + amount * 0.35});
@@ -130,7 +137,7 @@ export default function SceneEditor() {
             layer.kind === 'text' && styles.textLayer,
             layer.kind === 'camera' && styles.cameraLayer,
             layer.kind === 'chat' && styles.chatLayer,
-            {left: `${layer.x * 100}%`, top: `${layer.y * 100}%`, width: `${layer.width * 100}%`, height: `${layer.height * 100}%`, opacity: layer.opacity, transform: [{rotate: `${layer.rotation}deg`}]},
+            {left: `${layer.x * 100}%`, top: `${layer.y * 100}%`, width: `${layer.width * 100}%`, height: `${layer.height * 100}%`, opacity: layer.opacity, backgroundColor: layer.backgroundColor ?? (layer.kind === 'banner' ? '#173b68' : layer.kind === 'text' ? 'rgba(15,23,42,0.72)' : undefined), transform: [{rotate: `${layer.rotation}deg`}]},
             selectedId === layer.id && styles.selectedLayer,
           ]}>
             <Text numberOfLines={2} style={styles.layerText}>{layer.kind === 'chat' ? 'PLAYER CHAT · PRIVATE' : layer.kind === 'camera' ? 'CAMERA · VIEWERS' : layer.text || layer.name}</Text>
@@ -176,6 +183,7 @@ export default function SceneEditor() {
           <View style={styles.actions}>
             <Pressable style={styles.action} onPress={() => resize(-0.03)}><Text style={styles.actionText}>− Smaller</Text></Pressable>
             <Pressable style={styles.action} onPress={() => resize(0.03)}><Text style={styles.actionText}>+ Larger</Text></Pressable>
+            <Pressable style={styles.action} onPress={cycleLayerColor}><Text style={styles.actionText}>Change colour</Text></Pressable>
             <Pressable style={styles.action} onPress={() => updateLayer(selected.id, {rotation: Math.max(-180, selected.rotation - 15)})}><Text style={styles.actionText}>↶ Rotate</Text></Pressable>
             <Pressable style={styles.action} onPress={() => updateLayer(selected.id, {rotation: Math.min(180, selected.rotation + 15)})}><Text style={styles.actionText}>↷ Rotate</Text></Pressable>
             <Pressable style={styles.action} onPress={() => updateLayer(selected.id, {opacity: Math.max(0.2, selected.opacity - 0.2)})}><Text style={styles.actionText}>− Opacity</Text></Pressable>
