@@ -134,3 +134,20 @@ The branch contains native Android build files, the debug keystore used for debu
 ### OmniRoute integration boundary
 
 The separate `xv1da/OmniRoute` repository is an AI/API gateway, not an RTMP relay, video encoder, or live-chat provider. It must not sit in the media path or receive stream keys. A future optional AI helper may use an owner-deployed OmniRoute endpoint for layout suggestions and troubleshooting, but that requires a deployed endpoint, server-side credentials, explicit privacy controls and a defined API contract. Until those exist, GameStream Hub remains usable without OmniRoute and no gateway credentials are embedded in the APK.
+
+
+## Progress update — 2026-12-29
+
+- The latest privacy-hardening change is committed at `5a5c77a23c852de3d56450faf1f576ca8399ce27`. Diagnostic events are cleared when Debug Mode is turned off, and microphone-permission failure events are recorded only while Debug Mode is enabled.
+- GitHub Actions run [52509236525](https://github.com/xv1da/-xv1da-project-/actions/runs/52509236525) completed successfully. It passed the configured tests/lint/typecheck/build workflow and uploaded `GameStreamHub-debug-apk` (45,166,578 bytes; SHA-256 `608f428e78b296df26fb0866b13ff92ff66e7dacad14a52f4c367cecede3ca3c`; expires 2027-03-29). This is a CI build result, not physical-device validation.
+- The native renderer still composites only text and banner layers. Camera, image, chat and event layers remain unsupported in the encoded output. The editor's camera/chat frames are placeholders.
+- Camera implementation investigation: RootEncoder 2.8.2 supports a single primary `VideoSource` on `MultiStream`; replacing `ScreenSource` with a camera source would stop capturing gameplay rather than add a picture-in-picture camera. RootEncoder documents OpenGL filters and `ViewFilterRender`, which provide a possible composition route for a camera preview view, but this must be prototyped with camera permission/lifecycle handling and verified in the encoded output. The optional `extra-sources` CameraX source is a video source, not by itself a second composited layer. Do not add it as a source swap and claim camera overlay support.
+- Camera privacy and player-view isolation remain acceptance requirements: the camera must be included in the viewer's encoded scene without placing a persistent obstructing overlay over the game being played. Device testing is required before enabling the feature.
+- The private chat HUD remains disabled during streaming. MediaProjection capture exclusion has not been proven, and there is no connected provider or real chat feed yet.
+
+### Next implementation gates
+1. Prototype a camera preview as a composited `ViewFilterRender` layer while retaining `ScreenSource` as the primary gameplay source; confirm the exact RootEncoder 2.8.2 API and camera lifecycle before implementation.
+2. Add camera permission request/denial/revocation handling and release camera resources on stop, service failure and app teardown.
+3. Verify the encoded stream includes the camera box and that the player's gameplay view is not obstructed.
+4. Add image/logo asset loading and event/chat layers only with real data sources and bounded asset handling.
+5. Run the debug APK on the user's realme C67 and a second Android device; CI success alone is not a substitute.
