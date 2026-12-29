@@ -379,7 +379,7 @@ export default function App() {
         </View>
 
         <View style={styles.card}>
-          <SceneEditor />
+          <SceneEditor debugEnabled={debugEnabled} />
         </View>
 
         <View style={styles.card}>
