@@ -88,6 +88,11 @@ export default function SceneEditor() {
     if (!selected) return;
     updateLayer(selected.id, {x: selected.x + dx, y: selected.y + dy});
   };
+  const cycleSceneBackground = () => {
+    const palette = ['#080D18', '#102A43', '#1F2937', '#312E81', '#3F1D2E', '#163A2A'];
+    const index = palette.indexOf(scene.backgroundColor.toUpperCase());
+    setScene(current => normalizeScene({...current, backgroundColor: palette[(index + 1) % palette.length]}));
+  };
   const cycleLayerColor = () => {
     if (!selected) return;
     const palette = ['#173B68', '#7C2D12', '#14532D', '#581C87', '#0F172A', '#9F1239'];
@@ -107,7 +112,7 @@ export default function SceneEditor() {
       <Text style={styles.label}>LAYOUT NAME</Text>
       <TextInput value={scene.name} onChangeText={name => setScene(current => ({...current, name: name.slice(0, 48)}))} placeholder="Name this layout" placeholderTextColor="#8492a6" style={styles.input} />
       <View style={styles.previewHeader}><Text style={styles.previewLabel}>LANDSCAPE GAMEPLAY · 16:9</Text><Text style={styles.previewTag}>EDITOR ONLY</Text></View>
-      <View style={styles.canvas} onLayout={event => {
+      <View style={[styles.canvas, {backgroundColor: scene.backgroundColor}]} onLayout={event => {
         const {width, height} = event.nativeEvent.layout;
         setCanvasSize({width, height});
       }}>
@@ -150,6 +155,7 @@ export default function SceneEditor() {
         <Pressable style={styles.action} disabled={saving} onPress={saveCurrentScene}><Text style={styles.actionText}>{saving ? 'Saving…' : 'Save layout'}</Text></Pressable>
         <Pressable style={styles.action} onPress={() => addLayer('text')}><Text style={styles.actionText}>+ Add text</Text></Pressable>
         <Pressable style={styles.action} onPress={() => addLayer('banner')}><Text style={styles.actionText}>+ Add banner</Text></Pressable>
+        <Pressable style={styles.action} onPress={cycleSceneBackground}><Text style={styles.actionText}>Canvas colour</Text></Pressable>
       </View>
       {savedScenes.length > 0 ? (
         <View style={styles.savedScenes}>
