@@ -36,6 +36,17 @@ describe('scene model', () => {
     });
   });
 
+  it('preserves valid custom canvas and layer background colors', () => {
+    const layer = {...DEFAULT_STREAM_SCENE.layers[0], backgroundColor: '#A1B2C3'};
+    const scene = normalizeScene({
+      ...DEFAULT_STREAM_SCENE,
+      backgroundColor: '#123ABC',
+      layers: [layer],
+    });
+    expect(scene.backgroundColor).toBe('#123ABC');
+    expect(scene.layers[0].backgroundColor).toBe('#A1B2C3');
+  });
+
   it('drops duplicate layer IDs and sanitizes invalid canvas colors', () => {
     const layer = DEFAULT_STREAM_SCENE.layers[0];
     const scene = normalizeScene({
