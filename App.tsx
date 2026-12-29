@@ -134,8 +134,8 @@ export default function App() {
 
   const toggleDebug = (enabled: boolean) => {
     setDebugEnabled(enabled);
+    clearDiagnosticEvents();
     if (enabled) {
-      clearDiagnosticEvents();
       addDiagnosticEvent('Debug mode enabled');
     }
   };
@@ -207,7 +207,7 @@ export default function App() {
         if (Number(Platform.Version) >= 33) permissions.push(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
         const results = await PermissionsAndroid.requestMultiple(permissions);
         if (results[PermissionsAndroid.PERMISSIONS.RECORD_AUDIO] !== PermissionsAndroid.RESULTS.GRANTED) {
-          addDiagnosticEvent('Audio permission denied');
+          if (debugEnabled) addDiagnosticEvent('Audio permission denied');
           throw new Error('Microphone permission is required for this first streaming build.');
         }
       }
