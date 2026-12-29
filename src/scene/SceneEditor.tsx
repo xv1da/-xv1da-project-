@@ -1,12 +1,13 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {Alert} from 'react-native';
 import {getSavedStreamScenes, saveStreamScene} from '../native/streaming';
+import {addDiagnosticEvent} from '../debug/diagnostics';
 import {PanResponder, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {DEFAULT_STREAM_SCENE, normalizeScene, type SceneLayer, type StreamScene} from './scene';
 
 const cloneDefault = (): StreamScene => JSON.parse(JSON.stringify(DEFAULT_STREAM_SCENE)) as StreamScene;
 
-export default function SceneEditor() {
+export default function SceneEditor({debugEnabled}: {debugEnabled: boolean}) {
   const [scene, setScene] = useState<StreamScene>(cloneDefault);
   const [selectedId, setSelectedId] = useState(scene.layers[0]?.id ?? '');
   const [savedScenes, setSavedScenes] = useState<StreamScene[]>([]);
@@ -14,6 +15,10 @@ export default function SceneEditor() {
   const [activeSceneId, setActiveSceneId] = useState(scene.id);
   const [canvasSize, setCanvasSize] = useState({width: 0, height: 0});
   const dragStart = useRef<Record<string, {x: number; y: number}>>({});
+
+  useEffect(() => {
+    if (debugEnabled) addDiagnosticEvent('Studio preview opened');
+  }, [debugEnabled]);
 
   useEffect(() => {
     getSavedStreamScenes().then(json => {
