@@ -27,10 +27,11 @@ export default function SceneEditor({debugEnabled}: {debugEnabled: boolean}) {
       setSavedScenes(parsed.map(normalizeScene));
       const current = parsed.find(item => item.id === DEFAULT_STREAM_SCENE.id);
       if (current) {
-        const restored = normalizeScene(current);
+        const restored = normalizeScene({...current, orientation: 'portrait'});
         setScene(restored);
         setActiveSceneId(restored.id);
         setSelectedId(restored.layers[0]?.id ?? '');
+        setPreviewMode(true);
       }
     }).catch(() => undefined);
   }, []);
@@ -117,7 +118,7 @@ export default function SceneEditor({debugEnabled}: {debugEnabled: boolean}) {
       <View style={styles.editorTop}>
         <View style={{flex: 1}}>
           <Text style={styles.heading}>{previewMode ? 'Viewer preview' : 'Scene & overlay editor'}</Text>
-          <Text style={styles.help}>{previewMode ? 'This is the portrait 9:16 composition viewers will receive.' : 'Choose a scene to preview it at full phone-screen size, then edit directly on the viewer canvas.'}</Text>
+          <Text style={styles.help}>{previewMode ? 'This is the portrait 9:16 viewer composition. Camera is still a visual placeholder.' : 'Choose a scene to preview it at full phone-screen size, then edit directly on the viewer canvas.'}</Text>
         </View>
         <Pressable style={styles.action} onPress={() => setPreviewMode(value => !value)}><Text style={styles.actionText}>{previewMode ? 'Edit layout' : 'Full-screen preview'}</Text></Pressable>
       </View>
