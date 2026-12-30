@@ -67,3 +67,63 @@ describe('unified mobile chat model', () => {
     expect(createEmptyChatStatuses().every(status => status.state === 'not-connected')).toBe(true);
   });
 });
+
+
+describe('unified chat provider lifecycle', () => {
+  it('registers adapters, publishes real incoming messages, and disconnects cleanly', async () => {
+    const {UnifiedChatHub} = require('./UnifiedChatHub');
+    let receive: ((message: UnifiedChatMessage) => void) | undefined;
+    let connected = false;
+    const adapter = {
+      platform: 'twitch' as const,
+      connect: jest.fn(async () => { connected = true; }),
+      disconnect: jest.fn(async () => { connected = false; }),
+      onMessage: jest.fn((listener: (message: UnifiedChatMessage) => void) => {
+        receive = listener;
+        return () => { receive = undefined; };
+      }),
+    };
+    const hub = new UnifiedChatHub();
+    const observed: UnifiedChatMessage[][] = [];
+    hub.subscribeMessages(messages => observed.push(messages));
+    hub.register(adapter);
+    await hub.connect('twitch');
+    expect(connected).toBe(true);
+    expect(hub.getStatuses().find(status => status.platform === 'twitch')?.state).toBe('connected');
+
+    receive?.(message('live-1', 'twitch', 1000, 'Hello from chat'));
+    expect(hub.getMessages().map(item => item.message)).toEqual(['Hello from chat']);
+    expect(observed[observed.length - 1]).toHaveLength(1);
+
+    await hub.disconnect('twitch');
+    expect(connected).toBe(false);
+    expect(hub.getStatuses().find(status => status.platform === 'twitch')?.state).toBe('not-connected');
+    expect(receive).toBeUndefined();
+  });
+
+  it('does not claim an unimplemented provider is connected', async () => {
+    const {UnifiedChatHub} = require('./UnifiedChatHub');
+    const hub = new UnifiedChatHub();
+    await hub.connect('tiktok');
+    expect(hub.getStatuses().find(status => status.platform === 'tiktok')).toMatchObject({
+      state: 'unsupported',
+      detail: 'A verified provider adapter is not installed.',
+    });
+  });
+
+  it('reports adapter authentication or transport errors', async () => {
+    const {UnifiedChatHub} = require('./UnifiedChatHub');
+    const hub = new UnifiedChatHub();
+    hub.register({
+      platform: 'youtube',
+      connect: async () => { throw new Error('Authorization required'); },
+      disconnect: async () => undefined,
+      onMessage: () => () => undefined,
+    });
+    await expect(hub.connect('youtube')).rejects.toThrow('Authorization required');
+    expect(hub.getStatuses().find(status => status.platform === 'youtube')).toMatchObject({
+      state: 'error',
+      detail: 'Authorization required',
+    });
+  });
+});
