@@ -132,7 +132,7 @@ export default function SceneEditor({debugEnabled}: {debugEnabled: boolean}) {
         setCanvasSize({width, height});
       }}>
         <View pointerEvents="none" style={styles.gameplayPlaceholder}><Text style={styles.gameplayPlaceholderTitle}>GAMEPLAY AREA</Text><Text style={styles.gameplayPlaceholderHint}>Your captured game appears behind the viewer graphics</Text></View>
-        {scene.layers.filter(layer => layer.visible && layer.kind !== 'chat').map(layer => {
+        {scene.layers.filter(layer => layer.visible).map(layer => {
           const dragResponder = PanResponder.create({
             onStartShouldSetPanResponder: () => true,
             onMoveShouldSetPanResponder: () => true,
