@@ -1,5 +1,5 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
-import {Alert} from 'react-native';
+import {Alert, Modal} from 'react-native';
 import {getSavedStreamScenes, saveStreamScene} from '../native/streaming';
 import {addDiagnosticEvent} from '../debug/diagnostics';
 import {PanResponder, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
@@ -127,10 +127,11 @@ export default function SceneEditor({debugEnabled}: {debugEnabled: boolean}) {
         <TextInput value={scene.name} onChangeText={name => setScene(current => ({...current, name: name.slice(0, 48)}))} placeholder="Name this layout" placeholderTextColor="#8492a6" style={styles.input} />
       </> : null}
       <View style={styles.previewHeader}><Text style={styles.previewLabel}>PORTRAIT VIEWER SCREEN · 9:16</Text><Text style={styles.previewTag}>{previewMode ? 'VIEWER PREVIEW' : 'EDITABLE'}</Text></View>
-      <View style={[(previewMode ? styles.fullCanvas : styles.canvas), {backgroundColor: scene.backgroundColor}]} onLayout={event => {
+      <View style={[styles.canvas, {backgroundColor: scene.backgroundColor}]} onLayout={event => {
         const {width, height} = event.nativeEvent.layout;
         setCanvasSize({width, height});
       }}>
+        <View pointerEvents="none" style={styles.gameplayPlaceholder}><Text style={styles.gameplayPlaceholderTitle}>GAMEPLAY AREA</Text><Text style={styles.gameplayPlaceholderHint}>Your captured game appears behind the viewer graphics</Text></View>
         {scene.layers.filter(layer => layer.visible && layer.kind !== 'chat').map(layer => {
           const dragResponder = PanResponder.create({
             onStartShouldSetPanResponder: () => true,
@@ -220,6 +221,33 @@ export default function SceneEditor({debugEnabled}: {debugEnabled: boolean}) {
       ) : null}
       <Text style={styles.note}>The viewer canvas excludes private player chat. The camera frame is currently a placement preview, not a live camera feed. The banner, text and footer are the only currently rendered native viewer graphics.</Text>
       </> : <Text style={styles.note}>Preview only: private player chat is hidden from viewers. Tap Edit layout to move, resize or style the broadcast elements.</Text>}
+      <Modal visible={previewMode} animationType="fade" presentationStyle="fullScreen" onRequestClose={() => setPreviewMode(false)}>
+        <View style={styles.previewScreen}>
+          <View style={styles.previewToolbar}>
+            <View style={{flex: 1}}>
+              <Text style={styles.previewScreenTitle}>Viewer preview</Text>
+              <Text style={styles.previewScreenHint}>Portrait broadcast · 9:16</Text>
+            </View>
+            <Pressable accessibilityRole="button" style={styles.closePreview} onPress={() => setPreviewMode(false)}><Text style={styles.closePreviewText}>Close</Text></Pressable>
+          </View>
+          <View style={[styles.modalCanvas, {backgroundColor: scene.backgroundColor}]}>
+            <View pointerEvents="none" style={styles.gameplayPlaceholder}><Text style={styles.gameplayPlaceholderTitle}>GAMEPLAY AREA</Text><Text style={styles.gameplayPlaceholderHint}>Captured game video appears here</Text></View>
+            {scene.layers.filter(layer => layer.visible && layer.kind !== 'chat').map(layer => (
+              <View key={layer.id} style={[
+                styles.layer,
+                layer.kind === 'banner' && styles.bannerLayer,
+                layer.kind === 'text' && styles.textLayer,
+                layer.kind === 'camera' && styles.cameraLayer,
+                {left: `${layer.x * 100}%`, top: `${layer.y * 100}%`, width: `${layer.width * 100}%`, height: `${layer.height * 100}%`, opacity: layer.opacity, backgroundColor: layer.backgroundColor ?? (layer.kind === 'banner' ? '#173b68' : layer.kind === 'text' ? 'rgba(15,23,42,0.72)' : undefined), transform: [{rotate: `${layer.rotation}deg`}]},
+              ]}>
+                <Text numberOfLines={2} style={styles.layerText}>{layer.kind === 'camera' ? 'CAMERA · VIEWERS' : layer.text || layer.name}</Text>
+              </View>
+            ))}
+          </View>
+          <Text style={styles.previewScreenFootnote}>Preview only. Camera is a placeholder; private player chat is hidden from viewers.</Text>
+          <Pressable style={styles.editFromPreview} onPress={() => setPreviewMode(false)}><Text style={styles.editFromPreviewText}>Edit this layout</Text></Pressable>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -232,7 +260,19 @@ const styles = StyleSheet.create({
   previewLabel: {color: '#93c5fd', fontSize: 10, fontWeight: '800', letterSpacing: 1},
   previewTag: {color: '#fcd34d', fontSize: 9, fontWeight: '800'},
   canvas: {width: '100%', maxWidth: 420, alignSelf: 'center', aspectRatio: 9 / 16, backgroundColor: '#080d18', borderRadius: 12, borderWidth: 1, borderColor: '#42516a', overflow: 'hidden', position: 'relative'},
-  fullCanvas: {width: '100%', maxWidth: 520, alignSelf: 'center', aspectRatio: 9 / 16, minHeight: 520, backgroundColor: '#080d18', borderRadius: 16, borderWidth: 1, borderColor: '#42516a', overflow: 'hidden', position: 'relative'},
+  previewScreen: {flex: 1, backgroundColor: '#080d18', paddingHorizontal: 12, paddingTop: 18, paddingBottom: 14, alignItems: 'center', justifyContent: 'center', gap: 12},
+  previewToolbar: {width: '100%', maxWidth: 460, flexDirection: 'row', alignItems: 'center', gap: 12},
+  previewScreenTitle: {color: '#f8fafc', fontSize: 18, fontWeight: '800'},
+  previewScreenHint: {color: '#93c5fd', fontSize: 11, marginTop: 2},
+  closePreview: {paddingHorizontal: 16, paddingVertical: 10, borderRadius: 9, backgroundColor: '#1b3150'},
+  closePreviewText: {color: '#fff', fontWeight: '700', fontSize: 12},
+  modalCanvas: {width: '100%', maxWidth: 460, maxHeight: '78%', aspectRatio: 9 / 16, borderRadius: 14, borderWidth: 1, borderColor: '#42516a', overflow: 'hidden', position: 'relative'},
+  gameplayPlaceholder: {position: 'absolute', left: '8%', top: '34%', width: '84%', height: '30%', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(148,163,184,0.24)', borderStyle: 'dashed', borderRadius: 10},
+  gameplayPlaceholderTitle: {color: '#64748b', fontSize: 13, fontWeight: '900', letterSpacing: 1.4},
+  gameplayPlaceholderHint: {color: '#64748b', fontSize: 9, marginTop: 5, textAlign: 'center', paddingHorizontal: 8},
+  previewScreenFootnote: {color: '#cbd5e1', fontSize: 10, textAlign: 'center', maxWidth: 440},
+  editFromPreview: {width: '100%', maxWidth: 460, alignItems: 'center', padding: 13, borderRadius: 10, backgroundColor: '#1d4ed8'},
+  editFromPreviewText: {color: '#fff', fontWeight: '800', fontSize: 13},
   editorTop: {flexDirection: 'row', alignItems: 'center', gap: 8},
   layer: {position: 'absolute', justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: 'transparent', padding: 2},
   selectedLayer: {borderColor: '#60a5fa', borderStyle: 'dashed'},
