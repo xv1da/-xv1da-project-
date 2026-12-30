@@ -1,6 +1,8 @@
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import SceneEditor from './src/scene/SceneEditor';
 import UnifiedChatInbox from './src/chat/UnifiedChatInbox';
+import {UnifiedChatHub} from './src/chat/UnifiedChatHub';
+import {createEmptyChatStatuses, UnifiedChatMessage, ChatPlatformStatus} from './src/chat/unifiedChat';
 import {
   Alert,
   AppState,
@@ -62,6 +64,9 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [overlayPermission, setOverlayPermission] = useState(false);
   const [chatHudOpen, setChatHudOpen] = useState(false);
+  const chatHub = useMemo(() => new UnifiedChatHub(200), []);
+  const [chatMessages, setChatMessages] = useState<UnifiedChatMessage[]>([]);
+  const [chatStatuses, setChatStatuses] = useState<ChatPlatformStatus[]>(createEmptyChatStatuses());
   const platformLabel = useMemo(() => Platform.OS === 'android' ? 'Android' : Platform.OS, []);
 
   const refreshOverlayPermission = useCallback(async () => {
@@ -93,6 +98,12 @@ export default function App() {
       setErrorMessage('Could not load saved streaming destinations.');
     }
   }, []);
+
+  useEffect(() => {
+    const stopMessages = chatHub.subscribeMessages(setChatMessages);
+    const stopStatuses = chatHub.subscribeStatuses(setChatStatuses);
+    return () => { stopMessages(); stopStatuses(); void chatHub.disconnectAll(); };
+  }, [chatHub]);
 
   useEffect(() => {
     refreshDestinations();
@@ -336,7 +347,7 @@ export default function App() {
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Multi-platform chat</Text>
           <Text style={styles.body}>A single phone-friendly inbox for messages from your streaming platforms. Each platform will have its own secure connection and all messages will be merged into one feed.</Text>
-          <UnifiedChatInbox />
+          <UnifiedChatInbox messages={chatMessages} statuses={chatStatuses} />
           <Text style={styles.small}>Foundation and interface are in place. Platform sign-in and live message adapters are the next implementation stage.</Text>
         </View>
 
