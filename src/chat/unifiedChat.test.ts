@@ -1,3 +1,4 @@
+import {UnifiedChatHub} from './UnifiedChatHub';
 import {
   createEmptyChatStatuses,
   mergeChatMessages,
@@ -71,7 +72,6 @@ describe('unified mobile chat model', () => {
 
 describe('unified chat provider lifecycle', () => {
   it('registers adapters, publishes real incoming messages, and disconnects cleanly', async () => {
-    const {UnifiedChatHub} = require('./UnifiedChatHub');
     let receive: ((message: UnifiedChatMessage) => void) | undefined;
     let connected = false;
     const adapter = {
