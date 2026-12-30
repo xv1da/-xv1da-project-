@@ -4,12 +4,13 @@ describe('scene model', () => {
   it('provides a portrait viewer preview with camera placeholder and footer', () => {
     expect(DEFAULT_STREAM_SCENE.orientation).toBe('portrait');
     expect(DEFAULT_STREAM_SCENE.layers.map(layer => layer.kind)).toEqual([
-      'banner', 'text', 'camera', 'banner',
+      'banner', 'text', 'camera', 'chat', 'banner',
     ]);
     expect(DEFAULT_STREAM_SCENE.layers.find(layer => layer.kind === 'camera')?.visible).toBe(true);
     expect(DEFAULT_STREAM_SCENE.layers.find(layer => layer.id === 'brand-banner')?.y).toBeLessThan(0.1);
     expect(DEFAULT_STREAM_SCENE.layers.find(layer => layer.id === 'footer-banner')?.y).toBeGreaterThan(0.8);
     expect(DEFAULT_STREAM_SCENE.layers.find(layer => layer.kind === 'camera')?.x).toBeGreaterThan(0.5);
+    expect(DEFAULT_STREAM_SCENE.layers.find(layer => layer.kind === 'chat')?.visible).toBe(true);
   });
 
   it('clamps layers to the encoded canvas and bounds opacity and rotation', () => {
