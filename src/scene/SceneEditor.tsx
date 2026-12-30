@@ -12,6 +12,7 @@ export default function SceneEditor({debugEnabled}: {debugEnabled: boolean}) {
   const [selectedId, setSelectedId] = useState(scene.layers[0]?.id ?? '');
   const [savedScenes, setSavedScenes] = useState<StreamScene[]>([]);
   const [saving, setSaving] = useState(false);
+  const [previewMode, setPreviewMode] = useState(false);
   const [activeSceneId, setActiveSceneId] = useState(scene.id);
   const [canvasSize, setCanvasSize] = useState({width: 0, height: 0});
   const dragStart = useRef<Record<string, {x: number; y: number}>>({});
@@ -49,13 +50,14 @@ export default function SceneEditor({debugEnabled}: {debugEnabled: boolean}) {
   };
 
   const loadScene = async (saved: StreamScene) => {
-    const restored = normalizeScene(saved);
+    const restored = normalizeScene({...saved, orientation: 'portrait'});
     try {
       await saveStreamScene(JSON.stringify(restored));
       setScene(restored);
       setSavedScenes(current => [...current.filter(item => item.id !== restored.id), restored]);
       setActiveSceneId(restored.id);
       setSelectedId(restored.layers[0]?.id ?? '');
+      setPreviewMode(true);
     } catch {
       Alert.alert('Could not activate layout', 'The selected layout could not be saved as the active streaming layout.');
     }
@@ -112,16 +114,23 @@ export default function SceneEditor({debugEnabled}: {debugEnabled: boolean}) {
 
   return (
     <View style={styles.wrap}>
-      <Text style={styles.heading}>Scene & overlay editor</Text>
-      <Text style={styles.help}>Drag layers directly on the landscape preview, or use the precise movement controls below. These graphics are intended for the viewer broadcast, not over your game screen.</Text>
-      <Text style={styles.label}>LAYOUT NAME</Text>
-      <TextInput value={scene.name} onChangeText={name => setScene(current => ({...current, name: name.slice(0, 48)}))} placeholder="Name this layout" placeholderTextColor="#8492a6" style={styles.input} />
-      <View style={styles.previewHeader}><Text style={styles.previewLabel}>LANDSCAPE GAMEPLAY · 16:9</Text><Text style={styles.previewTag}>EDITOR ONLY</Text></View>
-      <View style={[styles.canvas, {backgroundColor: scene.backgroundColor}]} onLayout={event => {
+      <View style={styles.editorTop}>
+        <View style={{flex: 1}}>
+          <Text style={styles.heading}>{previewMode ? 'Viewer preview' : 'Scene & overlay editor'}</Text>
+          <Text style={styles.help}>{previewMode ? 'This is the portrait 9:16 composition viewers will receive.' : 'Choose a scene to preview it at full phone-screen size, then edit directly on the viewer canvas.'}</Text>
+        </View>
+        <Pressable style={styles.action} onPress={() => setPreviewMode(value => !value)}><Text style={styles.actionText}>{previewMode ? 'Edit layout' : 'Full-screen preview'}</Text></Pressable>
+      </View>
+      {!previewMode ? <>
+        <Text style={styles.label}>LAYOUT NAME</Text>
+        <TextInput value={scene.name} onChangeText={name => setScene(current => ({...current, name: name.slice(0, 48)}))} placeholder="Name this layout" placeholderTextColor="#8492a6" style={styles.input} />
+      </> : null}
+      <View style={styles.previewHeader}><Text style={styles.previewLabel}>PORTRAIT VIEWER SCREEN · 9:16</Text><Text style={styles.previewTag}>{previewMode ? 'VIEWER PREVIEW' : 'EDITABLE'}</Text></View>
+      <View style={[(previewMode ? styles.fullCanvas : styles.canvas), {backgroundColor: scene.backgroundColor}]} onLayout={event => {
         const {width, height} = event.nativeEvent.layout;
         setCanvasSize({width, height});
       }}>
-        {scene.layers.filter(layer => layer.visible).map(layer => {
+        {scene.layers.filter(layer => layer.visible && layer.kind !== 'chat').map(layer => {
           const dragResponder = PanResponder.create({
             onStartShouldSetPanResponder: () => true,
             onMoveShouldSetPanResponder: () => true,
@@ -155,6 +164,7 @@ export default function SceneEditor({debugEnabled}: {debugEnabled: boolean}) {
           );
         })}
       </View>
+      {!previewMode ? <>
       <View style={styles.actions}>
         <Pressable style={styles.action} onPress={createLayout}><Text style={styles.actionText}>+ New layout</Text></Pressable>
         <Pressable style={styles.action} disabled={saving} onPress={saveCurrentScene}><Text style={styles.actionText}>{saving ? 'Saving…' : 'Save layout'}</Text></Pressable>
@@ -207,7 +217,8 @@ export default function SceneEditor({debugEnabled}: {debugEnabled: boolean}) {
           </View>
         </View>
       ) : null}
-      <Text style={styles.note}>Drag any visible layer on the preview to position it. Viewer graphics: the top banner, footer and text are intended for the broadcast only; they do not cover your game screen. The camera box is currently a placement preview, not a live camera feed. The private chat box is shown here for layout planning only and is not sent to viewers; the in-game floating chat HUD still needs its separate native overlay and live chat connection.</Text>
+      <Text style={styles.note}>The viewer canvas excludes private player chat. The camera frame is currently a placement preview, not a live camera feed. The banner, text and footer are the only currently rendered native viewer graphics.</Text>
+      </> : <Text style={styles.note}>Preview only: private player chat is hidden from viewers. Tap Edit layout to move, resize or style the broadcast elements.</Text>}
     </View>
   );
 }
@@ -219,7 +230,9 @@ const styles = StyleSheet.create({
   previewHeader: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'},
   previewLabel: {color: '#93c5fd', fontSize: 10, fontWeight: '800', letterSpacing: 1},
   previewTag: {color: '#fcd34d', fontSize: 9, fontWeight: '800'},
-  canvas: {width: '100%', aspectRatio: 16 / 9, backgroundColor: '#080d18', borderRadius: 12, borderWidth: 1, borderColor: '#42516a', overflow: 'hidden', position: 'relative'},
+  canvas: {width: '100%', maxWidth: 420, alignSelf: 'center', aspectRatio: 9 / 16, backgroundColor: '#080d18', borderRadius: 12, borderWidth: 1, borderColor: '#42516a', overflow: 'hidden', position: 'relative'},
+  fullCanvas: {width: '100%', maxWidth: 520, alignSelf: 'center', aspectRatio: 9 / 16, minHeight: 520, backgroundColor: '#080d18', borderRadius: 16, borderWidth: 1, borderColor: '#42516a', overflow: 'hidden', position: 'relative'},
+  editorTop: {flexDirection: 'row', alignItems: 'center', gap: 8},
   layer: {position: 'absolute', justifyContent: 'center', alignItems: 'center', borderWidth: 1, borderColor: 'transparent', padding: 2},
   selectedLayer: {borderColor: '#60a5fa', borderStyle: 'dashed'},
   bannerLayer: {backgroundColor: '#173b68', borderRadius: 5},
