@@ -1,5 +1,6 @@
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import SceneEditor from './src/scene/SceneEditor';
+import UnifiedChatInbox from './src/chat/UnifiedChatInbox';
 import {
   Alert,
   AppState,
@@ -330,6 +331,13 @@ export default function App() {
             <Text style={styles.secondaryButtonText}>Save Destination Securely</Text>
           </Pressable>
           <Text style={styles.privacy}>Select up to three destinations. Use the server URL and key as separate values. Never share your stream key with anyone.</Text>
+        </View>
+
+        <View style={styles.card}>
+          <Text style={styles.sectionTitle}>Multi-platform chat</Text>
+          <Text style={styles.body}>A single phone-friendly inbox for messages from your streaming platforms. Each platform will have its own secure connection and all messages will be merged into one feed.</Text>
+          <UnifiedChatInbox />
+          <Text style={styles.small}>Foundation and interface are in place. Platform sign-in and live message adapters are the next implementation stage.</Text>
         </View>
 
         <View style={styles.card}>
