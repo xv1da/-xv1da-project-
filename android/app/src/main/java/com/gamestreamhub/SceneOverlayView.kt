@@ -26,6 +26,11 @@ class SceneOverlayView(context: Context, sceneJson: String) : View(context) {
   }
   private val bounds = RectF()
 
+  companion object {
+    /** Only these layer types are allowed into the public encoded broadcast. */
+    internal fun isViewerLayerKind(kind: String): Boolean = kind == "banner" || kind == "text"
+  }
+
   init {
     setBackgroundColor(Color.TRANSPARENT)
     setLayerType(View.LAYER_TYPE_HARDWARE, null)
@@ -41,7 +46,7 @@ class SceneOverlayView(context: Context, sceneJson: String) : View(context) {
       val layer = layers.optJSONObject(index) ?: continue
       if (!layer.optBoolean("visible", true)) continue
       val kind = layer.optString("kind")
-      if (kind != "banner" && kind != "text") continue
+      if (!isViewerLayerKind(kind)) continue
 
       val x = layer.optDouble("x", 0.05).toFloat().coerceIn(0f, 1f)
       val y = layer.optDouble("y", 0.05).toFloat().coerceIn(0f, 1f)
