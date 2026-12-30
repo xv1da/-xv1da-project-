@@ -220,31 +220,52 @@ export default function SceneEditor({debugEnabled}: {debugEnabled: boolean}) {
         </View>
       ) : null}
       <Text style={styles.note}>The viewer canvas excludes private player chat. The camera frame is currently a placement preview, not a live camera feed. The banner, text and footer are the only currently rendered native viewer graphics.</Text>
-      </> : <Text style={styles.note}>Preview only: private player chat is hidden from viewers. Tap Edit layout to move, resize or style the broadcast elements.</Text>}
+      </> : <Text style={styles.note}>Private player chat is hidden from viewers. Drag an element to reposition it, or choose Edit this layout for detailed controls.</Text>}
       <Modal visible={previewMode} animationType="fade" presentationStyle="fullScreen" onRequestClose={() => setPreviewMode(false)}>
         <View style={styles.previewScreen}>
           <View style={styles.previewToolbar}>
             <View style={{flex: 1}}>
               <Text style={styles.previewScreenTitle}>Viewer preview</Text>
-              <Text style={styles.previewScreenHint}>Portrait broadcast · 9:16</Text>
+              <Text style={styles.previewScreenHint}>Portrait broadcast · 9:16 · drag elements to position</Text>
             </View>
             <Pressable accessibilityRole="button" style={styles.closePreview} onPress={() => setPreviewMode(false)}><Text style={styles.closePreviewText}>Close</Text></Pressable>
           </View>
-          <View style={[styles.modalCanvas, {backgroundColor: scene.backgroundColor}]}>
+          <View onLayout={event => { const {width, height} = event.nativeEvent.layout; setCanvasSize({width, height}); }} style={[styles.modalCanvas, {backgroundColor: scene.backgroundColor}]}>
             <View pointerEvents="none" style={styles.gameplayPlaceholder}><Text style={styles.gameplayPlaceholderTitle}>GAMEPLAY AREA</Text><Text style={styles.gameplayPlaceholderHint}>Captured game video appears here</Text></View>
-            {scene.layers.filter(layer => layer.visible && layer.kind !== 'chat').map(layer => (
-              <View key={layer.id} style={[
+            {scene.layers.filter(layer => layer.visible && layer.kind !== 'chat').map(layer => {
+              const modalDragResponder = PanResponder.create({
+                onStartShouldSetPanResponder: () => true,
+                onMoveShouldSetPanResponder: () => true,
+                onPanResponderGrant: () => {
+                  dragStart.current[layer.id] = {x: layer.x, y: layer.y};
+                  setSelectedId(layer.id);
+                },
+                onPanResponderMove: (_event, gesture) => {
+                  const origin = dragStart.current[layer.id];
+                  if (!origin || canvasSize.width <= 0 || canvasSize.height <= 0) return;
+                  updateLayer(layer.id, {
+                    x: Math.max(0, Math.min(1 - layer.width, origin.x + gesture.dx / canvasSize.width)),
+                    y: Math.max(0, Math.min(1 - layer.height, origin.y + gesture.dy / canvasSize.height)),
+                  });
+                },
+                onPanResponderRelease: () => { delete dragStart.current[layer.id]; },
+                onPanResponderTerminate: () => { delete dragStart.current[layer.id]; },
+              });
+              return (
+              <Pressable key={layer.id} {...modalDragResponder.panHandlers} onPress={() => setSelectedId(layer.id)} style={[
                 styles.layer,
                 layer.kind === 'banner' && styles.bannerLayer,
                 layer.kind === 'text' && styles.textLayer,
                 layer.kind === 'camera' && styles.cameraLayer,
                 {left: `${layer.x * 100}%`, top: `${layer.y * 100}%`, width: `${layer.width * 100}%`, height: `${layer.height * 100}%`, opacity: layer.opacity, backgroundColor: layer.backgroundColor ?? (layer.kind === 'banner' ? '#173b68' : layer.kind === 'text' ? 'rgba(15,23,42,0.72)' : undefined), transform: [{rotate: `${layer.rotation}deg`}]},
+                selectedId === layer.id && styles.selectedLayer,
               ]}>
                 <Text numberOfLines={2} style={styles.layerText}>{layer.kind === 'camera' ? 'CAMERA · VIEWERS' : layer.text || layer.name}</Text>
-              </View>
-            ))}
+              </Pressable>
+              );
+            })}
           </View>
-          <Text style={styles.previewScreenFootnote}>Preview only. Camera is a placeholder; private player chat is hidden from viewers.</Text>
+          <Text style={styles.previewScreenFootnote}>Camera is a placeholder. Private player chat is hidden from viewers. Drag visible elements to reposition them.</Text>
           <Pressable style={styles.editFromPreview} onPress={() => setPreviewMode(false)}><Text style={styles.editFromPreviewText}>Edit this layout</Text></Pressable>
         </View>
       </Modal>
