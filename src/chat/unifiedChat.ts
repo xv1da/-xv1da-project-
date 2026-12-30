@@ -52,7 +52,7 @@ const MAX_SENDER_LENGTH = 80;
 
 function cleanText(value: unknown, maxLength: number): string {
   return typeof value === 'string'
-    ? value.replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F]/g, '').trim().slice(0, maxLength)
+    ? value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').trim().slice(0, maxLength)
     : '';
 }
 
