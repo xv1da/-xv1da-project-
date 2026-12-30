@@ -102,7 +102,6 @@ describe('unified chat provider lifecycle', () => {
   });
 
   it('does not claim an unimplemented provider is connected', async () => {
-    const {UnifiedChatHub} = require('./UnifiedChatHub');
     const hub = new UnifiedChatHub();
     await hub.connect('tiktok');
     expect(hub.getStatuses().find(status => status.platform === 'tiktok')).toMatchObject({
@@ -112,7 +111,6 @@ describe('unified chat provider lifecycle', () => {
   });
 
   it('reports adapter authentication or transport errors', async () => {
-    const {UnifiedChatHub} = require('./UnifiedChatHub');
     const hub = new UnifiedChatHub();
     hub.register({
       platform: 'youtube',
