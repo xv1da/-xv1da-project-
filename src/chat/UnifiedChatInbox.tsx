@@ -1,6 +1,6 @@
 import React from 'react';
-import {StyleSheet, Text, View} from 'react-native';
-import {CHAT_PLATFORMS, createEmptyChatStatuses} from './unifiedChat';
+import {ScrollView, StyleSheet, Text, View} from 'react-native';
+import {CHAT_PLATFORMS, createEmptyChatStatuses, ChatPlatformStatus, UnifiedChatMessage} from './unifiedChat';
 
 const PLATFORM_LABELS: Record<(typeof CHAT_PLATFORMS)[number], string> = {
   youtube: 'YouTube',
@@ -22,12 +22,15 @@ const PLATFORM_MARKS: Record<(typeof CHAT_PLATFORMS)[number], string> = {
   custom: '+',
 };
 
-/**
- * Mobile-first unified inbox shell. It intentionally shows connection states,
- * not sample messages; provider adapters will populate the feed when connected.
- */
-export default function UnifiedChatInbox() {
-  const statuses = createEmptyChatStatuses();
+/** Mobile-first private inbox. Empty defaults never fabricate platform messages. */
+type Props = {
+  messages?: UnifiedChatMessage[];
+  statuses?: ChatPlatformStatus[];
+};
+
+export default function UnifiedChatInbox({messages = [], statuses = createEmptyChatStatuses()}: Props) {
+  const statusByPlatform = new Map(statuses.map(status => [status.platform, status]));
+  const orderedMessages = [...messages].sort((a, b) => a.timestamp - b.timestamp);
 
   return (
     <View style={styles.container}>
@@ -42,33 +45,53 @@ export default function UnifiedChatInbox() {
       </View>
 
       <View style={styles.platformRow}>
-        {statuses.map(status => (
+        {CHAT_PLATFORMS.map(platform => {
+          const status = statusByPlatform.get(platform) ?? {platform, state: 'not-connected' as const};
+          const connected = status.state === 'connected';
+          return (
           <View key={status.platform} style={styles.platformChip}>
             <View style={styles.platformMark}>
               <Text style={styles.platformMarkText}>{PLATFORM_MARKS[status.platform]}</Text>
             </View>
             <View style={styles.platformCopy}>
               <Text style={styles.platformName}>{PLATFORM_LABELS[status.platform]}</Text>
-              <Text style={styles.connectionState}>Not connected</Text>
+              <Text style={styles.connectionState}>{status.state.replace('-', ' ' )}</Text>
             </View>
-            <View style={styles.offlineDot} />
+            <View style={[styles.offlineDot, connected && styles.onlineDot]} />
           </View>
-        ))}
+          );
+        })}
       </View>
 
       <View style={styles.feed}>
         <View style={styles.feedHeader}>
           <Text style={styles.feedTitle}>All messages</Text>
-          <Text style={styles.feedCount}>0</Text>
+          <Text style={styles.feedCount}>{orderedMessages.length}</Text>
         </View>
-        <View style={styles.emptyState}>
-          <Text style={styles.emptyIcon}>▤</Text>
-          <Text style={styles.emptyTitle}>Your chats will meet here</Text>
-          <Text style={styles.emptyText}>
-            Connect a supported platform to bring its live messages into this private inbox.
-            Messages will be labelled by platform and sorted together by time.
-          </Text>
-        </View>
+        {orderedMessages.length === 0 ? (
+          <View style={styles.emptyState}>
+            <Text style={styles.emptyIcon}>▤</Text>
+            <Text style={styles.emptyTitle}>Your chats will meet here</Text>
+            <Text style={styles.emptyText}>
+              Connect a supported platform to bring its live messages into this private inbox.
+              Messages will be labelled by platform and sorted together by time.
+            </Text>
+          </View>
+        ) : (
+          <ScrollView style={styles.messageList} nestedScrollEnabled>
+            {orderedMessages.map(item => (
+              <View key={item.platform + ':' + item.id} style={styles.messageRow}>
+                <View style={styles.messageMeta}>
+                  <Text style={styles.messagePlatform}>{PLATFORM_LABELS[item.platform]}</Text>
+                  <Text style={styles.messageSender}>
+                    {item.senderName}{item.isModerator ? ' · MOD' : ''}{item.isSubscriber ? ' · SUB' : ''}
+                  </Text>
+                </View>
+                <Text style={styles.messageText}>{item.message}</Text>
+              </View>
+            ))}
+          </ScrollView>
+        )}
       </View>
       <Text style={styles.privacyNote}>
         Streamer only · Hidden from the viewer layout · No demo messages
@@ -93,6 +116,7 @@ const styles = StyleSheet.create({
   platformName: {color: '#e5edf8', fontSize: 11, fontWeight: '700'},
   connectionState: {color: '#8192a9', fontSize: 9},
   offlineDot: {width: 6, height: 6, borderRadius: 3, backgroundColor: '#64748b'},
+  onlineDot: {backgroundColor: '#4ade80'},
   feed: {backgroundColor: '#101d30', borderColor: '#283b55', borderWidth: 1, borderRadius: 12, overflow: 'hidden'},
   feedHeader: {height: 39, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 11, borderBottomColor: '#283b55', borderBottomWidth: 1},
   feedTitle: {color: '#eaf1fb', fontSize: 12, fontWeight: '800'},
@@ -101,5 +125,11 @@ const styles = StyleSheet.create({
   emptyIcon: {color: '#7891b1', fontSize: 24},
   emptyTitle: {color: '#e5edf8', fontSize: 13, fontWeight: '700'},
   emptyText: {color: '#93a5bd', fontSize: 11, lineHeight: 16, textAlign: 'center'},
+  messageList: {maxHeight: 300},
+  messageRow: {paddingHorizontal: 11, paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: '#22344c', gap: 4},
+  messageMeta: {flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 7},
+  messagePlatform: {color: '#93c5fd', fontSize: 9, fontWeight: '900'},
+  messageSender: {color: '#dbeafe', fontSize: 10, fontWeight: '700'},
+  messageText: {color: '#e2e8f0', fontSize: 12, lineHeight: 17},
   privacyNote: {color: '#80a99d', fontSize: 10, textAlign: 'center'},
 });
