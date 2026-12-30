@@ -3,7 +3,6 @@ import SceneEditor from './src/scene/SceneEditor';
 import {
   Alert,
   AppState,
-  Dimensions,
   PermissionsAndroid,
   Platform,
   Pressable,
