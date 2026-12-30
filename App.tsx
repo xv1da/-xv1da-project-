@@ -188,11 +188,6 @@ export default function App() {
   };
 
   const startStreaming = async () => {
-    const {width: initialScreenWidth, height: initialScreenHeight} = Dimensions.get('screen');
-    if (initialScreenWidth <= initialScreenHeight) {
-      Alert.alert('Rotate to landscape', 'Turn on auto-rotate and hold your phone horizontally before starting the game stream. The broadcast is configured for 16:9 landscape gameplay.');
-      return;
-    }
     if (selectedIds.length === 0) {
       Alert.alert('Choose a destination', 'Save and select at least one streaming destination first.');
       return;
@@ -213,11 +208,9 @@ export default function App() {
       }
       await requestScreenCapturePermission();
       setStreamStatus('connecting');
-      const {width: screenWidth, height: screenHeight} = Dimensions.get('screen');
-      const landscape = screenWidth > screenHeight;
       await startScreenStream(selectedIds, {
-        width: landscape ? 1280 : 720,
-        height: landscape ? 720 : 1280,
+        width: 720,
+        height: 1280,
         bitrate: 2_500_000,
         fps: 30,
       });
@@ -265,7 +258,7 @@ export default function App() {
             <View style={[styles.statusDot, streamStatus === 'error' ? styles.errorDot : streamStatus === 'connecting' ? styles.liveDot : null]} />
             <Text style={styles.statusText}>{statusLabel}</Text>
           </View>
-          <Text style={styles.body}>For gameplay broadcasts, rotate your phone horizontally before starting. The stream uses a 16:9 landscape frame. Add your own RTMP destinations, select up to three, then approve Android's screen-capture prompt. A destination is only marked connected after its RTMP connection succeeds. Android 10+ can include eligible game audio with your microphone; older Android versions use microphone audio only.</Text>
+          <Text style={styles.body}>The stream uses a 9:16 portrait viewer frame. Select a scene and preview the full vertical composition before going live. Add your own RTMP destinations, select up to three, then approve Android's screen-capture prompt. A destination is only marked connected after its RTMP connection succeeds. Android 10+ can include eligible game audio with your microphone; older Android versions use microphone audio only.</Text>
           {!isNativeStreamingAvailable() ? <Text style={styles.warning}>The native Android streaming module is not available on this platform.</Text> : null}
           {errorMessage ? <Text style={styles.errorText}>{errorMessage}</Text> : null}
           {['connecting', 'stopping', 'error'].includes(streamStatus) || Object.values(destinationStatuses).some(status => status === 'connected') ? (
