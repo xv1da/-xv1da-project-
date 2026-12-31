@@ -114,6 +114,7 @@ class ScreenStreamingService : Service() {
         ScreenStreamingModule.emitEvent(EVENT_DESTINATION, destinationIds[index], "connecting")
       }
       ScreenStreamingModule.emitEvent(EVENT_STREAM, status = "starting")
+      refreshGameplayHud()
     } catch (error: Exception) {
       ScreenStreamingModule.emitEvent(
         EVENT_STREAM,
