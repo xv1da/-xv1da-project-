@@ -72,7 +72,8 @@ class SceneOverlayView(context: Context, sceneJson: String) : View(context) {
       val text = layer.optString("text", layer.optString("name")).take(240)
       if (text.isNotBlank()) {
         textPaint.alpha = opacity
-        textPaint.textSize = max(14f, min(42f, bounds.height() * 0.42f))
+        val fontScale = layer.optDouble("fontScale", 1.0).toFloat().coerceIn(0.45f, 1.8f)
+        textPaint.textSize = max(14f, min(56f, bounds.height() * 0.42f * fontScale))
         val measured = max(1f, textPaint.measureText(text))
         val available = max(1f, bounds.width() - 16f)
         val horizontalScale = min(1f, available / measured)
