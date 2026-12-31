@@ -60,7 +60,16 @@ jobs:
           chmod +x android/gradlew
           cd android
           ./gradlew --no-daemon assembleDebug
-          unzip -l app/build/outputs/apk/debug/app-debug.apk | grep -q "assets/index.android.bundle" || { echo "ERROR: index.android.bundle is missing from the debug APK"; exit 1; }
+
+      - name: Verify APK packaging and signature
+        run: |
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          unzip -l "$APK" | grep -q "assets/index.android.bundle" || { echo "ERROR: index.android.bundle is missing from the debug APK"; exit 1; }
+          for ABI in arm64-v8a armeabi-v7a x86 x86_64; do
+            unzip -l "$APK" | grep -q "lib/$ABI/libappmodules.so" || { echo "ERROR: missing native library for $ABI"; exit 1; }
+          done
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
