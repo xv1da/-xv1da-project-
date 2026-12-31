@@ -38,7 +38,8 @@ class ChatOverlayService : Service() {
       stopSelf()
       return START_NOT_STICKY
     }
-    if (intent?.action == ACTION_REFRESH_STREAM_STATE) refreshStreamControl()\n    if (panel == null) showPanel()\n    return START_NOT_STICKY
+    if (intent?.action == ACTION_REFRESH_STREAM_STATE) refreshStreamControl()
+    if (panel == null) showPanel()\n    return START_NOT_STICKY
   }
 
   private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
@@ -162,8 +163,10 @@ class ChatOverlayService : Service() {
       gravity = Gravity.END or Gravity.CENTER_VERTICAL
       setPadding(0, dp(8), dp(2), 0)
     }
+    streamControlButton = streamControl
     root.addView(header)
     root.addView(message, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+    root.addView(streamControl, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
     root.addView(resize)
     val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
     val layout = WindowManager.LayoutParams(
