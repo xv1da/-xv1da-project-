@@ -1,6 +1,6 @@
 import React, {useEffect, useMemo, useRef, useState} from 'react';
 import {Alert, Modal} from 'react-native';
-import {getSavedStreamScenes, saveStreamScene} from '../native/streaming';
+import {getActiveStreamScene, getSavedStreamScenes, saveStreamScene} from '../native/streaming';
 import {addDiagnosticEvent} from '../debug/diagnostics';
 import {PanResponder, Pressable, StyleSheet, Text, TextInput, View} from 'react-native';
 import {DEFAULT_STREAM_SCENE, normalizeScene, type SceneLayer, type StreamScene} from './scene';
@@ -16,6 +16,10 @@ export default function SceneEditor({debugEnabled, orientation = 'landscape'}: {
   const [activeSceneId, setActiveSceneId] = useState(scene.id);
   const [canvasSize, setCanvasSize] = useState({width: 0, height: 0});
   const dragStart = useRef<Record<string, {x: number; y: number}>>({});
+  const loadedRef = useRef(false);
+  const sceneRef = useRef(scene);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  sceneRef.current = scene;
 
   useEffect(() => {
     if (debugEnabled) addDiagnosticEvent('Studio preview opened');
@@ -26,19 +30,39 @@ export default function SceneEditor({debugEnabled, orientation = 'landscape'}: {
   }, [orientation]);
 
   useEffect(() => {
-    getSavedStreamScenes().then(json => {
+    let mounted = true;
+    Promise.all([getSavedStreamScenes(), getActiveStreamScene()]).then(([json, activeJson]) => {
+      if (!mounted) return;
       const parsed = JSON.parse(json) as StreamScene[];
+      const restoredRaw = activeJson ? JSON.parse(activeJson) as StreamScene : parsed.find(item => item.id === DEFAULT_STREAM_SCENE.id);
+      const restored = restoredRaw ? normalizeScene({...restoredRaw, orientation}) : normalizeScene({...cloneDefault(), orientation});
       setSavedScenes(parsed.map(normalizeScene));
-      const current = parsed.find(item => item.id === DEFAULT_STREAM_SCENE.id);
-      if (current) {
-        const restored = normalizeScene({...current, orientation});
-        setScene(restored);
-        setActiveSceneId(restored.id);
-        setSelectedId(restored.layers[0]?.id ?? '');
-        setPreviewMode(true);
-      }
-    }).catch(() => undefined);
+      setScene(restored);
+      setActiveSceneId(restored.id);
+      setSelectedId(restored.layers[0]?.id ?? '');
+      loadedRef.current = true;
+    }).catch(() => { if (mounted) loadedRef.current = true; });
+    return () => { mounted = false; };
   }, [orientation]);
+
+  // Auto-save edits after a short pause, and flush the latest layout when leaving the editor.
+  useEffect(() => {
+    if (!loadedRef.current) return;
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => {
+      const latest = sceneRef.current;
+      saveStreamScene(JSON.stringify(latest)).then(() => {
+        setSavedScenes(current => [...current.filter(item => item.id !== latest.id), latest]);
+        setActiveSceneId(latest.id);
+      }).catch(() => addDiagnosticEvent('Scene auto-save failed'));
+    }, 450);
+    return () => { if (saveTimer.current) clearTimeout(saveTimer.current); };
+  }, [scene]);
+
+  useEffect(() => () => {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    if (loadedRef.current) saveStreamScene(JSON.stringify(sceneRef.current)).catch(() => addDiagnosticEvent('Scene save on exit failed'));
+  }, []);
 
   const saveCurrentScene = async () => {
     setSaving(true);
@@ -91,7 +115,7 @@ export default function SceneEditor({debugEnabled, orientation = 'landscape'}: {
       id, kind, name: kind === 'banner' ? 'New banner' : 'New text',
       visible: true, x: 0.12, y: kind === 'banner' ? 0.2 : 0.32,
       width: 0.76, height: kind === 'banner' ? 0.1 : 0.06,
-      rotation: 0, opacity: 1, text: kind === 'banner' ? 'YOUR BANNER' : 'Your text',
+      rotation: 0, opacity: 1, fontScale: 1, text: kind === 'banner' ? 'YOUR BANNER' : 'Your text',
     };
     setScene(current => ({...current, layers: [...current.layers, layer]}));
     setSelectedId(id);
@@ -111,6 +135,10 @@ export default function SceneEditor({debugEnabled, orientation = 'landscape'}: {
     const current = selected.backgroundColor ?? (selected.kind === 'banner' ? '#173B68' : '#0F172A');
     const index = palette.indexOf(current.toUpperCase());
     updateLayer(selected.id, {backgroundColor: palette[(index + 1) % palette.length]});
+  };
+  const changeTextSize = (amount: number) => {
+    if (!selected) return;
+    updateLayer(selected.id, {fontScale: Math.max(0.45, Math.min(1.8, (selected.fontScale ?? 1) + amount))});
   };
   const resize = (amount: number) => {
     if (!selected) return;
@@ -165,7 +193,7 @@ export default function SceneEditor({debugEnabled, orientation = 'landscape'}: {
             {left: `${layer.x * 100}%`, top: `${layer.y * 100}%`, width: `${layer.width * 100}%`, height: `${layer.height * 100}%`, opacity: layer.opacity, backgroundColor: layer.backgroundColor ?? (layer.kind === 'banner' ? '#173b68' : layer.kind === 'text' ? 'rgba(15,23,42,0.72)' : undefined), transform: [{rotate: `${layer.rotation}deg`}]},
             selectedId === layer.id && styles.selectedLayer,
           ]}>
-            <Text numberOfLines={2} style={styles.layerText}>{layer.kind === 'chat' ? 'PLAYER CHAT · PRIVATE' : layer.kind === 'camera' ? 'CAMERA · VIEWERS' : layer.text || layer.name}</Text>
+            <Text numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.55} style={[styles.layerText, {fontSize: Math.max(8, Math.min(26, canvasSize.height * layer.height * 0.56 * (layer.fontScale ?? 1)))}]}>{layer.kind === 'chat' ? 'PLAYER CHAT · PRIVATE' : layer.kind === 'camera' ? 'CAMERA · VIEWERS' : layer.text || layer.name}</Text>
           </Pressable>
           );
         })}
@@ -208,6 +236,8 @@ export default function SceneEditor({debugEnabled, orientation = 'landscape'}: {
             </View>
           </View>
           <View style={styles.actions}>
+            <Pressable style={styles.action} onPress={() => changeTextSize(-0.15)}><Text style={styles.actionText}>A− Text</Text></Pressable>
+            <Pressable style={styles.action} onPress={() => changeTextSize(0.15)}><Text style={styles.actionText}>A+ Text</Text></Pressable>
             <Pressable style={styles.action} onPress={() => resize(-0.03)}><Text style={styles.actionText}>− Smaller</Text></Pressable>
             <Pressable style={styles.action} onPress={() => resize(0.03)}><Text style={styles.actionText}>+ Larger</Text></Pressable>
             <Pressable style={styles.action} onPress={cycleLayerColor}><Text style={styles.actionText}>Change colour</Text></Pressable>
@@ -264,7 +294,7 @@ export default function SceneEditor({debugEnabled, orientation = 'landscape'}: {
                 {left: `${layer.x * 100}%`, top: `${layer.y * 100}%`, width: `${layer.width * 100}%`, height: `${layer.height * 100}%`, opacity: layer.opacity, backgroundColor: layer.backgroundColor ?? (layer.kind === 'banner' ? '#173b68' : layer.kind === 'text' ? 'rgba(15,23,42,0.72)' : undefined), transform: [{rotate: `${layer.rotation}deg`}]},
                 selectedId === layer.id && styles.selectedLayer,
               ]}>
-                <Text numberOfLines={2} style={styles.layerText}>{layer.kind === 'camera' ? 'CAMERA · VIEWERS' : layer.text || layer.name}</Text>
+                <Text numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.55} style={[styles.layerText, {fontSize: Math.max(8, Math.min(26, canvasSize.height * layer.height * 0.56 * (layer.fontScale ?? 1)))}]}>{layer.kind === 'camera' ? 'CAMERA · VIEWERS' : layer.text || layer.name}</Text>
               </Pressable>
               );
             })}
