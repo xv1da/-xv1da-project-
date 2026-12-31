@@ -13,15 +13,22 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
+import kotlin.math.max
+import kotlin.math.min
 
 /**
- * Private HUD shell for on-device layout testing only.
- * It intentionally displays no fabricated viewer messages and refuses to run while streaming.
+ * Private player HUD prototype. It contains no fabricated viewer messages.
+ * Streaming remains blocked while this overlay is visible until MediaProjection
+ * capture exclusion has been proven on supported Android versions/devices.
  */
 class ChatOverlayService : Service() {
   private var windowManager: WindowManager? = null
   private var panel: View? = null
   private var params: WindowManager.LayoutParams? = null
+  private var minimized = false
+  private var opacity = 0.78f
+  private var panelWidth = 280
+  private var panelHeight = 220
 
   override fun onBind(intent: Intent?): IBinder? = null
 
@@ -34,59 +41,121 @@ class ChatOverlayService : Service() {
     return START_NOT_STICKY
   }
 
+  private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+
+  private fun applyPanelSize() {
+    val root = panel ?: return
+    val layout = params ?: return
+    layout.width = dp(panelWidth)
+    layout.height = dp(panelHeight)
+    runCatching { windowManager?.updateViewLayout(root, layout) }
+  }
+
   private fun showPanel() {
     windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
     val root = LinearLayout(this).apply {
       orientation = LinearLayout.VERTICAL
-      setPadding(14, 10, 14, 12)
-      setBackgroundColor(Color.argb(224, 12, 22, 38))
+      setPadding(dp(10), dp(7), dp(10), dp(8))
+      background = android.graphics.drawable.GradientDrawable().apply {
+        setColor(Color.argb((opacity * 255).toInt(), 12, 22, 38))
+        cornerRadius = dp(14).toFloat()
+        setStroke(dp(1), Color.argb(150, 120, 170, 220))
+      }
     }
     val header = LinearLayout(this).apply {
       orientation = LinearLayout.HORIZONTAL
       gravity = Gravity.CENTER_VERTICAL
     }
     val title = TextView(this).apply {
-      text = "PLAYER CHAT · PRIVATE"
+      text = "PRIVATE CHAT"
       setTextColor(Color.WHITE)
-      textSize = 12f
+      textSize = 11f
       typeface = Typeface.DEFAULT_BOLD
-      setPadding(0, 0, 18, 0)
+      setPadding(dp(2), dp(4), dp(4), dp(4))
+    }
+    val opacityButton = TextView(this).apply {
+      text = "◐"
+      textSize = 18f
+      setTextColor(Color.WHITE)
+      gravity = Gravity.CENTER
+      setPadding(dp(8), 0, dp(8), 0)
+      contentDescription = "Change chat transparency"
+      setOnClickListener {
+        opacity = when {
+          opacity > 0.7f -> 0.55f
+          opacity > 0.4f -> 0.35f
+          else -> 0.8f
+        }
+        root.background = android.graphics.drawable.GradientDrawable().apply {
+          setColor(Color.argb((opacity * 255).toInt(), 12, 22, 38))
+          cornerRadius = dp(14).toFloat()
+          setStroke(dp(1), Color.argb(150, 120, 170, 220))
+        }
+      }
+    }
+    val minimize = TextView(this).apply {
+      text = "—"
+      textSize = 21f
+      setTextColor(Color.WHITE)
+      gravity = Gravity.CENTER
+      setPadding(dp(8), 0, dp(8), 0)
+      contentDescription = "Minimise private chat"
+      setOnClickListener { minimizePanel() }
     }
     val close = TextView(this).apply {
       text = "×"
-      textSize = 24f
+      textSize = 22f
       setTextColor(Color.WHITE)
       gravity = Gravity.CENTER
-      setPadding(10, 0, 4, 0)
+      setPadding(dp(8), 0, dp(2), 0)
+      contentDescription = "Close private chat"
       setOnClickListener { stopSelf() }
     }
     header.addView(title, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+    header.addView(opacityButton)
+    header.addView(minimize)
     header.addView(close)
     val message = TextView(this).apply {
-      text = "Chat connection not configured. Connect a supported platform to receive real viewer messages."
+      text = "Chat connection not configured yet. Connect a supported platform to receive real viewer messages here."
       setTextColor(Color.LTGRAY)
       textSize = 11f
-      setPadding(0, 8, 0, 2)
+      setPadding(dp(2), dp(8), dp(2), dp(2))
+    }
+    val resize = TextView(this).apply {
+      text = "↘  Drag to resize"
+      setTextColor(Color.WHITE)
+      textSize = 10f
+      gravity = Gravity.END or Gravity.CENTER_VERTICAL
+      setPadding(0, dp(8), dp(2), 0)
     }
     root.addView(header)
-    root.addView(message)
+    root.addView(message, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+    root.addView(resize)
     val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else WindowManager.LayoutParams.TYPE_PHONE
     val layout = WindowManager.LayoutParams(
-      WindowManager.LayoutParams.WRAP_CONTENT,
-      WindowManager.LayoutParams.WRAP_CONTENT,
+      dp(panelWidth),
+      dp(panelHeight),
       type,
       WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
       PixelFormat.TRANSLUCENT
     ).apply {
       gravity = Gravity.TOP or Gravity.START
-      x = 18
-      y = 160
+      x = dp(18)
+      y = dp(160)
     }
+    installDrag(header, layout, root)
+    installResize(resize, layout, root)
+    params = layout
+    panel = root
+    windowManager?.addView(root, layout)
+  }
+
+  private fun installDrag(handle: View, layout: WindowManager.LayoutParams, root: View) {
     var downX = 0
     var downY = 0
     var startX = 0
     var startY = 0
-    header.setOnTouchListener { _, event ->
+    handle.setOnTouchListener { _, event ->
       when (event.action) {
         MotionEvent.ACTION_DOWN -> {
           downX = event.rawX.toInt(); downY = event.rawY.toInt()
@@ -94,17 +163,81 @@ class ChatOverlayService : Service() {
           true
         }
         MotionEvent.ACTION_MOVE -> {
-          layout.x = startX + event.rawX.toInt() - downX
-          layout.y = startY + event.rawY.toInt() - downY
+          layout.x = max(0, startX + event.rawX.toInt() - downX)
+          layout.y = max(0, startY + event.rawY.toInt() - downY)
           runCatching { windowManager?.updateViewLayout(root, layout) }
           true
         }
         else -> false
       }
     }
-    params = layout
-    panel = root
-    windowManager?.addView(root, layout)
+  }
+
+  private fun installResize(handle: View, layout: WindowManager.LayoutParams, root: View) {
+    var downX = 0
+    var downY = 0
+    var startWidth = 0
+    var startHeight = 0
+    handle.setOnTouchListener { _, event ->
+      when (event.action) {
+        MotionEvent.ACTION_DOWN -> {
+          downX = event.rawX.toInt(); downY = event.rawY.toInt()
+          startWidth = panelWidth; startHeight = panelHeight
+          true
+        }
+        MotionEvent.ACTION_MOVE -> {
+          val density = resources.displayMetrics.density
+          panelWidth = (startWidth + ((event.rawX.toInt() - downX) / density).toInt()).coerceIn(180, 360)
+          panelHeight = (startHeight + ((event.rawY.toInt() - downY) / density).toInt()).coerceIn(110, 420)
+          layout.width = dp(panelWidth)
+          layout.height = dp(panelHeight)
+          runCatching { windowManager?.updateViewLayout(root, layout) }
+          true
+        }
+        else -> false
+      }
+    }
+  }
+
+  private fun minimizePanel() {
+    val root = panel ?: return
+    val layout = params ?: return
+    if (minimized) return
+    val bubble = TextView(this).apply {
+      text = "▤"
+      textSize = 22f
+      setTextColor(Color.WHITE)
+      gravity = Gravity.CENTER
+      background = android.graphics.drawable.GradientDrawable().apply {
+        shape = android.graphics.drawable.GradientDrawable.OVAL
+        setColor(Color.argb(220, 20, 48, 78))
+        setStroke(dp(1), Color.rgb(96, 165, 250))
+      }
+      contentDescription = "Open private chat"
+      setOnClickListener { restorePanel() }
+    }
+    runCatching { windowManager?.removeView(root) }
+    panel = bubble
+    minimized = true
+    layout.width = dp(52)
+    layout.height = dp(52)
+    windowManager?.addView(bubble, layout)
+  }
+
+  private fun restorePanel() {
+    val bubble = panel ?: return
+    val layout = params ?: return
+    runCatching { windowManager?.removeView(bubble) }
+    minimized = false
+    showPanelAt(layout.x, layout.y)
+  }
+
+  private fun showPanelAt(x: Int, y: Int) {
+    val old = params
+    showPanel()
+    params?.apply { this.x = x; this.y = y }
+    panel?.let { view -> params?.let { runCatching { windowManager?.updateViewLayout(view, it) } } }
+    if (old == null) return
   }
 
   override fun onDestroy() {
