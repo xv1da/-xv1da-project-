@@ -131,7 +131,7 @@ export default function SceneEditor({debugEnabled, orientation = 'landscape'}: {
         <TextInput value={scene.name} onChangeText={name => setScene(current => ({...current, name: name.slice(0, 48)}))} placeholder="Name this layout" placeholderTextColor="#8492a6" style={styles.input} />
       </> : null}
       <View style={styles.previewHeader}><Text style={styles.previewLabel}>{orientation === 'landscape' ? 'LANDSCAPE VIEWER SCREEN · 16:9' : 'PORTRAIT VIEWER SCREEN · 9:16'}</Text><Text style={styles.previewTag}>{previewMode ? 'VIEWER PREVIEW' : 'EDITABLE'}</Text></View>
-      <View style={[styles.canvas, {backgroundColor: scene.backgroundColor}]} onLayout={event => {
+      <View style={[styles.canvas, {backgroundColor: scene.backgroundColor, aspectRatio: orientation === 'landscape' ? 16 / 9 : 9 / 16}]} onLayout={event => {
         const {width, height} = event.nativeEvent.layout;
         setCanvasSize({width, height});
       }}>
@@ -234,7 +234,7 @@ export default function SceneEditor({debugEnabled, orientation = 'landscape'}: {
             </View>
             <Pressable accessibilityRole="button" style={styles.closePreview} onPress={() => setPreviewMode(false)}><Text style={styles.closePreviewText}>Close</Text></Pressable>
           </View>
-          <View onLayout={event => { const {width, height} = event.nativeEvent.layout; setCanvasSize({width, height}); }} style={[styles.modalCanvas, {backgroundColor: scene.backgroundColor}]}>
+          <View onLayout={event => { const {width, height} = event.nativeEvent.layout; setCanvasSize({width, height}); }} style={[styles.modalCanvas, {backgroundColor: scene.backgroundColor, aspectRatio: orientation === 'landscape' ? 16 / 9 : 9 / 16}]}>
             <View pointerEvents="none" style={styles.gameplayPlaceholder}><Text style={styles.gameplayPlaceholderTitle}>GAMEPLAY AREA</Text><Text style={styles.gameplayPlaceholderHint}>Captured game video appears here</Text></View>
             {scene.layers.filter(layer => layer.visible && layer.kind !== 'chat').map(layer => {
               const modalDragResponder = PanResponder.create({
@@ -284,14 +284,14 @@ const styles = StyleSheet.create({
   previewHeader: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'},
   previewLabel: {color: '#93c5fd', fontSize: 10, fontWeight: '800', letterSpacing: 1},
   previewTag: {color: '#fcd34d', fontSize: 9, fontWeight: '800'},
-  canvas: {width: '100%', maxWidth: 420, alignSelf: 'center', aspectRatio: orientation === 'landscape' ? 16 / 9 : 9 / 16, backgroundColor: '#080d18', borderRadius: 12, borderWidth: 1, borderColor: '#42516a', overflow: 'hidden', position: 'relative'},
+  canvas: {width: '100%', maxWidth: 420, alignSelf: 'center', aspectRatio: 9 / 16, backgroundColor: '#080d18', borderRadius: 12, borderWidth: 1, borderColor: '#42516a', overflow: 'hidden', position: 'relative'},
   previewScreen: {flex: 1, backgroundColor: '#080d18', paddingHorizontal: 12, paddingTop: 18, paddingBottom: 14, alignItems: 'center', justifyContent: 'center', gap: 12},
   previewToolbar: {width: '100%', maxWidth: 460, flexDirection: 'row', alignItems: 'center', gap: 12},
   previewScreenTitle: {color: '#f8fafc', fontSize: 18, fontWeight: '800'},
   previewScreenHint: {color: '#93c5fd', fontSize: 11, marginTop: 2},
   closePreview: {paddingHorizontal: 16, paddingVertical: 10, borderRadius: 9, backgroundColor: '#1b3150'},
   closePreviewText: {color: '#fff', fontWeight: '700', fontSize: 12},
-  modalCanvas: {width: '100%', maxWidth: 460, maxHeight: '78%', aspectRatio: orientation === 'landscape' ? 16 / 9 : 9 / 16, borderRadius: 14, borderWidth: 1, borderColor: '#42516a', overflow: 'hidden', position: 'relative'},
+  modalCanvas: {width: '100%', maxWidth: 460, maxHeight: '78%', aspectRatio: 9 / 16, borderRadius: 14, borderWidth: 1, borderColor: '#42516a', overflow: 'hidden', position: 'relative'},
   gameplayPlaceholder: {position: 'absolute', left: '8%', top: '34%', width: '84%', height: '30%', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(148,163,184,0.24)', borderStyle: 'dashed', borderRadius: 10},
   gameplayPlaceholderTitle: {color: '#64748b', fontSize: 13, fontWeight: '900', letterSpacing: 1.4},
   gameplayPlaceholderHint: {color: '#64748b', fontSize: 9, marginTop: 5, textAlign: 'center', paddingHorizontal: 8},
