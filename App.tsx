@@ -10,7 +10,6 @@ import {
   PermissionsAndroid,
   Platform,
   Pressable,
-  SafeAreaView,
   ScrollView,
   Share,
   StatusBar,
@@ -20,6 +19,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
 import {addDiagnosticEvent, buildDiagnosticReport, clearDiagnosticEvents} from './src/debug/diagnostics';
 import {
   canShowPrivateChatOverlay,
@@ -51,6 +51,7 @@ const STREAMING_PLATFORMS = [
 ] as const;
 
 export default function App() {
+  const insets = useSafeAreaInsets();
   const [welcomeCompleted, setWelcomeCompleted] = useState(false);
   const [activeTab, setActiveTab] = useState<'home' | 'discover' | 'studio' | 'inbox' | 'profile'>('home');
   const [goLiveStep, setGoLiveStep] = useState(0);
@@ -574,7 +575,7 @@ export default function App() {
         )}
       </ScrollView>
       )}
-      <View style={styles.bottomNav}>
+      <View style={[styles.bottomNav, {paddingBottom: Math.max(insets.bottom, 10)}]}>
         {([
           {key: 'home', label: 'Home', glyph: '⌂'},
           {key: 'discover', label: 'Discover', glyph: '⌕'},
