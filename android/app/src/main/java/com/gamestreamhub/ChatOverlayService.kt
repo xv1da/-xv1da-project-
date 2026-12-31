@@ -29,6 +29,7 @@ class ChatOverlayService : Service() {
   private var opacity = 0.78f
   private var panelWidth = 280
   private var panelHeight = 220
+  private var streamControlButton: TextView? = null
 
   override fun onBind(intent: Intent?): IBinder? = null
 
@@ -37,8 +38,7 @@ class ChatOverlayService : Service() {
       stopSelf()
       return START_NOT_STICKY
     }
-    if (panel == null) showPanel()
-    return START_NOT_STICKY
+    if (intent?.action == ACTION_REFRESH_STREAM_STATE) refreshStreamControl()\n    if (panel == null) showPanel()\n    return START_NOT_STICKY
   }
 
   private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
@@ -182,6 +182,17 @@ class ChatOverlayService : Service() {
     params = layout
     panel = root
     windowManager?.addView(root, layout)
+  }
+
+  private fun refreshStreamControl() {
+    val button = streamControlButton ?: return
+    val active = ScreenStreamingService.streamingActive
+    button.text = if (active) "END STREAM" else "GO LIVE"
+    button.contentDescription = if (active) "End stream" else "Open Go Live controls"
+    button.isEnabled = true
+    (button.background as? android.graphics.drawable.GradientDrawable)?.setColor(
+      if (active) Color.rgb(153, 27, 27) else Color.rgb(37, 99, 235)
+    )
   }
 
   private fun installDrag(handle: View, layout: WindowManager.LayoutParams, root: View) {
