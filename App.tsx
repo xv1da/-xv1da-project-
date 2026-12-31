@@ -52,6 +52,7 @@ const STREAMING_PLATFORMS = [
 
 export default function App() {
   const [welcomeCompleted, setWelcomeCompleted] = useState(false);
+  const [activeTab, setActiveTab] = useState<'home' | 'discover' | 'studio' | 'inbox' | 'profile'>('home');
   const [debugEnabled, setDebugEnabled] = useState(false);
   const [reportGenerated, setReportGenerated] = useState(false);
   const [destinations, setDestinations] = useState<SavedDestination[]>([]);
@@ -261,6 +262,64 @@ export default function App() {
   return (
     <SafeAreaView style={styles.safe}>
       <StatusBar barStyle="light-content" backgroundColor="#080d18" />
+      {activeTab === 'home' ? (
+        <ScrollView contentContainerStyle={styles.homeContainer}>
+          <View style={styles.homeTop}>
+            <View>
+              <Text style={styles.eyebrow}>YOUR CREATOR SPACE</Text>
+              <Text style={styles.title}>GameStream Hub</Text>
+              <Text style={styles.subtitle}>Everything you need to go live.</Text>
+            </View>
+            <View style={styles.avatar}><Text style={styles.avatarText}>G</Text></View>
+          </View>
+          <View style={styles.freeBadge}><Text style={styles.freeText}>FREE · GLOBAL · NO SUBSCRIPTIONS</Text></View>
+          <View style={styles.heroCard}>
+            <Text style={styles.heroEyebrow}>READY WHEN YOU ARE</Text>
+            <Text style={styles.heroTitle}>Your next stream starts here.</Text>
+            <Text style={styles.heroBody}>Set up your game, choose where to stream, customise your look and bring every chat together.</Text>
+            <Pressable style={styles.heroButton} onPress={() => setActiveTab('studio')}>
+              <Text style={styles.heroButtonText}>＋  Set up a stream</Text>
+            </Pressable>
+          </View>
+          <Text style={styles.homeSectionTitle}>YOUR STREAMING TOOLS</Text>
+          <Pressable style={styles.homeFeature} onPress={() => setActiveTab('studio')}>
+            <View style={styles.featureIconBubble}><Text style={styles.featureIconText}>◎</Text></View>
+            <View style={styles.homeFeatureCopy}><Text style={styles.homeFeatureTitle}>Live studio</Text><Text style={styles.homeFeatureBody}>Manage destinations and start your broadcast</Text></View>
+            <Text style={styles.chevron}>›</Text>
+          </Pressable>
+          <Pressable style={styles.homeFeature} onPress={() => setActiveTab('studio')}>
+            <View style={styles.featureIconBubble}><Text style={styles.featureIconText}>▧</Text></View>
+            <View style={styles.homeFeatureCopy}><Text style={styles.homeFeatureTitle}>Scenes & overlays</Text><Text style={styles.homeFeatureBody}>Build and preview your stream layout</Text></View>
+            <Text style={styles.chevron}>›</Text>
+          </Pressable>
+          <Pressable style={styles.homeFeature} onPress={() => setActiveTab('inbox')}>
+            <View style={styles.featureIconBubble}><Text style={styles.featureIconText}>☷</Text></View>
+            <View style={styles.homeFeatureCopy}><Text style={styles.homeFeatureTitle}>Unified chat</Text><Text style={styles.homeFeatureBody}>One inbox for connected platform messages</Text></View>
+            <Text style={styles.chevron}>›</Text>
+          </Pressable>
+          <View style={styles.homeNote}><Text style={styles.homeNoteTitle}>Made for mobile creators</Text><Text style={styles.homeNoteBody}>Free custom layouts and multi-platform streaming are core goals. Platform connections are shown as unavailable until their integrations are genuinely ready.</Text></View>
+        </ScrollView>
+      ) : activeTab === 'discover' ? (
+        <ScrollView contentContainerStyle={styles.pageContainer}>
+          <Text style={styles.eyebrow}>EXPLORE</Text><Text style={styles.pageTitle}>Discover</Text>
+          <View style={styles.emptyPanel}><Text style={styles.emptyPanelIcon}>⌕</Text><Text style={styles.emptyPanelTitle}>Creator discovery is coming</Text><Text style={styles.emptyPanelBody}>Live channels, gaming communities and creator search will appear here when the discovery service is connected. No sample or fake live streams are shown.</Text></View>
+        </ScrollView>
+      ) : activeTab === 'inbox' ? (
+        <ScrollView contentContainerStyle={styles.pageContainer}>
+          <Text style={styles.eyebrow}>MESSAGES</Text><Text style={styles.pageTitle}>Unified chat</Text>
+          <Text style={styles.pageIntro}>Bring messages from your connected streaming platforms into one place.</Text>
+          <View style={styles.inboxPanel}><UnifiedChatInbox messages={chatMessages} statuses={chatStatuses} /></View>
+          <Text style={styles.pageFootnote}>Platform sign-in and live chat adapters are not connected yet. This inbox will populate when those integrations are implemented.</Text>
+          <Pressable style={styles.outlineButton} onPress={() => setActiveTab('studio')}><Text style={styles.outlineButtonText}>Manage stream setup</Text></Pressable>
+        </ScrollView>
+      ) : activeTab === 'profile' ? (
+        <ScrollView contentContainerStyle={styles.pageContainer}>
+          <Text style={styles.eyebrow}>ACCOUNT</Text><Text style={styles.pageTitle}>Your profile</Text>
+          <View style={styles.profileCard}><View style={styles.avatarLarge}><Text style={styles.avatarLargeText}>G</Text></View><Text style={styles.profileName}>Guest creator</Text><Text style={styles.pageIntro}>Your profile and cloud sync will be available after account sign-in is connected.</Text></View>
+          <View style={styles.homeNote}><Text style={styles.homeNoteTitle}>App settings</Text><Text style={styles.homeNoteBody}>Developer diagnostics and advanced streaming settings are currently available in the Studio screen.</Text></View>
+          <Pressable style={styles.outlineButton} onPress={() => setActiveTab('studio')}><Text style={styles.outlineButtonText}>Open studio settings</Text></Pressable>
+        </ScrollView>
+      ) : (
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
         <View style={styles.header}>
           <Text style={styles.eyebrow}>MOBILE LIVE PRODUCTION</Text>
@@ -415,11 +474,73 @@ export default function App() {
 
         <Text style={styles.footer}>Development build · {platformLabel} · No subscriptions or advertising planned</Text>
       </ScrollView>
+      )}
+      <View style={styles.bottomNav}>
+        {([
+          {key: 'home', label: 'Home', glyph: '⌂'},
+          {key: 'discover', label: 'Discover', glyph: '⌕'},
+          {key: 'studio', label: 'Go Live', glyph: '＋'},
+          {key: 'inbox', label: 'Inbox', glyph: '☷'},
+          {key: 'profile', label: 'Profile', glyph: '◯'},
+        ] as const).map(item => {
+          const selected = activeTab === item.key;
+          return (
+            <Pressable key={item.key} style={styles.navItem} onPress={() => setActiveTab(item.key)} accessibilityRole="button" accessibilityState={{selected}}>
+              <View style={[styles.navGlyphWrap, selected && styles.navGlyphWrapSelected]}><Text style={[styles.navGlyph, selected && styles.navGlyphSelected]}>{item.glyph}</Text></View>
+              <Text style={[styles.navLabel, selected && styles.navLabelSelected]}>{item.label}</Text>
+            </Pressable>
+          );
+        })}
+      </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  homeContainer: {padding: 20, paddingTop: 24, paddingBottom: 26, gap: 16},
+  pageContainer: {padding: 20, paddingTop: 28, paddingBottom: 30, gap: 16},
+  homeTop: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'},
+  avatar: {width: 44, height: 44, borderRadius: 22, backgroundColor: '#18365c', borderWidth: 1, borderColor: '#3976b9', alignItems: 'center', justifyContent: 'center'},
+  avatarText: {color: '#bfdbfe', fontSize: 19, fontWeight: '800'},
+  heroCard: {backgroundColor: '#142947', borderColor: '#28517d', borderWidth: 1, borderRadius: 22, padding: 20, gap: 12, marginTop: 4},
+  heroEyebrow: {color: '#7dd3fc', fontSize: 10, fontWeight: '800', letterSpacing: 1.6},
+  heroTitle: {color: '#ffffff', fontSize: 27, lineHeight: 33, fontWeight: '800'},
+  heroBody: {color: '#c2d2e8', fontSize: 13, lineHeight: 20},
+  heroButton: {backgroundColor: '#3b82f6', borderRadius: 13, paddingVertical: 14, alignItems: 'center', marginTop: 4},
+  heroButtonText: {color: '#ffffff', fontSize: 14, fontWeight: '800'},
+  homeSectionTitle: {color: '#91a4bd', fontSize: 10, fontWeight: '800', letterSpacing: 1.5, marginTop: 8},
+  homeFeature: {flexDirection: 'row', alignItems: 'center', backgroundColor: '#111b2b', borderColor: '#243249', borderWidth: 1, borderRadius: 15, padding: 13, gap: 12},
+  featureIconBubble: {width: 40, height: 40, borderRadius: 12, backgroundColor: '#1a3556', alignItems: 'center', justifyContent: 'center'},
+  featureIconText: {color: '#7dd3fc', fontSize: 22, fontWeight: '700'},
+  homeFeatureCopy: {flex: 1, gap: 4},
+  homeFeatureTitle: {color: '#f8fafc', fontSize: 14, fontWeight: '700'},
+  homeFeatureBody: {color: '#94a3b8', fontSize: 11, lineHeight: 16},
+  chevron: {color: '#64748b', fontSize: 24},
+  homeNote: {backgroundColor: '#0d1726', borderRadius: 14, padding: 15, gap: 6, marginTop: 4},
+  homeNoteTitle: {color: '#dbeafe', fontSize: 13, fontWeight: '700'},
+  homeNoteBody: {color: '#91a4bd', fontSize: 11, lineHeight: 17},
+  pageTitle: {color: '#f8fafc', fontSize: 30, fontWeight: '800'},
+  pageIntro: {color: '#a7b3c7', fontSize: 13, lineHeight: 20},
+  emptyPanel: {backgroundColor: '#111b2b', borderColor: '#243249', borderWidth: 1, borderRadius: 18, padding: 22, alignItems: 'center', gap: 12, marginTop: 16},
+  emptyPanelIcon: {color: '#7dd3fc', fontSize: 42},
+  emptyPanelTitle: {color: '#f8fafc', fontSize: 17, fontWeight: '700', textAlign: 'center'},
+  emptyPanelBody: {color: '#94a3b8', fontSize: 12, lineHeight: 19, textAlign: 'center'},
+  inboxPanel: {backgroundColor: '#111b2b', borderRadius: 16, borderWidth: 1, borderColor: '#243249', padding: 12},
+  pageFootnote: {color: '#94a3b8', fontSize: 11, lineHeight: 17},
+  outlineButton: {borderWidth: 1, borderColor: '#477db7', borderRadius: 12, padding: 13, alignItems: 'center'},
+  outlineButtonText: {color: '#bfdbfe', fontWeight: '700', fontSize: 13},
+  profileCard: {backgroundColor: '#111b2b', borderColor: '#243249', borderWidth: 1, borderRadius: 18, padding: 20, alignItems: 'center', gap: 10, marginTop: 12},
+  avatarLarge: {width: 68, height: 68, borderRadius: 34, backgroundColor: '#18365c', alignItems: 'center', justifyContent: 'center'},
+  avatarLargeText: {color: '#bfdbfe', fontSize: 28, fontWeight: '800'},
+  profileName: {color: '#f8fafc', fontSize: 18, fontWeight: '700'},
+  bottomNav: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', backgroundColor: '#0b1422', borderTopWidth: 1, borderTopColor: '#243249', paddingTop: 7, paddingBottom: 5},
+  navItem: {flex: 1, alignItems: 'center', gap: 3, paddingVertical: 2},
+  navGlyphWrap: {width: 34, height: 25, borderRadius: 12, alignItems: 'center', justifyContent: 'center'},
+  navGlyphWrapSelected: {backgroundColor: '#1b3b62'},
+  navGlyph: {color: '#718096', fontSize: 18, fontWeight: '700'},
+  navGlyphSelected: {color: '#93c5fd'},
+  navLabel: {color: '#718096', fontSize: 9, fontWeight: '600'},
+  navLabelSelected: {color: '#bfdbfe'},
   safe: {flex: 1, backgroundColor: '#080d18'},
   container: {padding: 18, paddingBottom: 36, gap: 15},
   header: {paddingTop: 20, paddingBottom: 8},
