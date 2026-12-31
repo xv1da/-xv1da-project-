@@ -214,7 +214,37 @@ class ChatOverlayService : Service() {
         setStroke(dp(1), Color.rgb(96, 165, 250))
       }
       contentDescription = "Open private chat"
-      setOnClickListener { restorePanel() }
+    }
+    var downX = 0
+    var downY = 0
+    var startX = 0
+    var startY = 0
+    var moved = false
+    bubble.setOnTouchListener { _, event ->
+      when (event.action) {
+        MotionEvent.ACTION_DOWN -> {
+          downX = event.rawX.toInt(); downY = event.rawY.toInt()
+          startX = layout.x; startY = layout.y
+          moved = false
+          true
+        }
+        MotionEvent.ACTION_MOVE -> {
+          val dx = event.rawX.toInt() - downX
+          val dy = event.rawY.toInt() - downY
+          if (kotlin.math.abs(dx) > dp(5) || kotlin.math.abs(dy) > dp(5)) moved = true
+          if (moved) {
+            layout.x = max(0, startX + dx)
+            layout.y = max(0, startY + dy)
+            runCatching { windowManager?.updateViewLayout(bubble, layout) }
+          }
+          true
+        }
+        MotionEvent.ACTION_UP -> {
+          if (!moved) restorePanel()
+          true
+        }
+        else -> true
+      }
     }
     runCatching { windowManager?.removeView(root) }
     panel = bubble
