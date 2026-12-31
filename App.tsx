@@ -264,6 +264,10 @@ export default function App() {
     }
   };
 
+  const streamIsActive = ['connecting', 'starting', 'live'].includes(streamStatus) ||
+    Object.values(destinationStatuses).some(status => status === 'connected' || status === 'authenticated');
+  const streamIsStopping = streamStatus === 'stopping';
+
   const statusLabel = streamStatus === 'connecting' ? 'Connecting to destinations' :
     streamStatus === 'stopping' ? 'Stopping stream' :
     streamStatus === 'stopped' ? 'Stream stopped' :
@@ -416,7 +420,7 @@ export default function App() {
                 <View style={styles.preflightRow}><Text style={styles.preflightLabel}>Native streaming</Text><Text style={styles.preflightValue}>{isNativeStreamingAvailable() ? 'Available on this build' : 'Unavailable on this device'}</Text></View>
                 <Text style={styles.privacy}>Before starting, make sure your saved platform stream keys are current. Android will ask you to approve screen capture. Test the resulting recording to confirm the overlay is actually present.</Text>
                 {errorMessage ? <Text style={styles.errorText}>{errorMessage}</Text> : null}
-                <Pressable style={[styles.primaryButton, (busy || selectedIds.length === 0 || !isNativeStreamingAvailable()) && styles.disabledButton]} disabled={busy || selectedIds.length === 0 || !isNativeStreamingAvailable()} onPress={startStreaming}><Text style={styles.primaryButtonText}>{busy ? 'Please wait…' : 'Start streaming'}</Text></Pressable>
+                <Pressable style={[streamIsActive ? styles.stopButton : styles.primaryButton, (busy || streamIsStopping || (!streamIsActive && (selectedIds.length === 0 || !isNativeStreamingAvailable()))) && styles.disabledButton]} disabled={busy || streamIsStopping || (!streamIsActive && (selectedIds.length === 0 || !isNativeStreamingAvailable()))} onPress={streamIsActive ? stopStreaming : startStreaming}><Text style={streamIsActive ? styles.stopButtonText : styles.primaryButtonText}>{busy ? 'Please wait…' : streamIsActive ? 'END STREAM' : 'GO LIVE'}</Text></Pressable>
               </View>
             ) : null}
             <View style={styles.wizardActions}>
@@ -443,15 +447,9 @@ export default function App() {
           <Text style={styles.body}>The stream uses a 9:16 portrait viewer frame. Select a scene and preview the full vertical composition before going live. Add your own RTMP destinations, select up to three, then approve Android's screen-capture prompt. A destination is only marked connected after its RTMP connection succeeds. Android 10+ can include eligible game audio with your microphone; older Android versions use microphone audio only.</Text>
           {!isNativeStreamingAvailable() ? <Text style={styles.warning}>The native Android streaming module is not available on this platform.</Text> : null}
           {errorMessage ? <Text style={styles.errorText}>{errorMessage}</Text> : null}
-          {['connecting', 'stopping', 'error'].includes(streamStatus) || Object.values(destinationStatuses).some(status => status === 'connected') ? (
-            <Pressable style={styles.stopButton} disabled={busy} onPress={stopStreaming}>
-              <Text style={styles.stopButtonText}>Stop Stream</Text>
-            </Pressable>
-          ) : (
-            <Pressable style={[styles.primaryButton, (busy || !isNativeStreamingAvailable()) && styles.disabledButton]} disabled={busy || !isNativeStreamingAvailable()} onPress={startStreaming}>
-              <Text style={styles.primaryButtonText}>{busy ? 'Please wait…' : 'Start Screen Stream'}</Text>
-            </Pressable>
-          )}
+          <Pressable style={[streamIsActive ? styles.stopButton : styles.primaryButton, (busy || streamIsStopping || (!streamIsActive && (selectedIds.length === 0 || !isNativeStreamingAvailable()))) && styles.disabledButton]} disabled={busy || streamIsStopping || (!streamIsActive && (selectedIds.length === 0 || !isNativeStreamingAvailable()))} onPress={streamIsActive ? stopStreaming : startStreaming}>
+            <Text style={streamIsActive ? styles.stopButtonText : styles.primaryButtonText}>{busy ? 'Please wait…' : streamIsActive ? 'END STREAM' : 'GO LIVE'}</Text>
+          </Pressable>
         </View>
 
         <View style={styles.card}>
