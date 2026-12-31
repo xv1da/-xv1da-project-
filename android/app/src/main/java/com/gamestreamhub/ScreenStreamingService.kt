@@ -44,8 +44,9 @@ class ScreenStreamingService : Service() {
       ScreenStreamingModule.emitEvent(EVENT_STREAM, status = "already_running")
       return
     }
-    // Remove the private preview HUD before creating a MediaProjection capture session.
-    stopService(Intent(this, ChatOverlayService::class.java))
+    // A separate FLAG_SECURE application-overlay window may remain visible to the player
+    // while Android excludes its contents from screenshots/non-secure projection displays.
+    // The real-device recording test remains a release gate for this privacy requirement.
     streamingActive = true
     try {
       val selectedIds = intent.getStringArrayListExtra(EXTRA_DESTINATION_IDS).orEmpty()
