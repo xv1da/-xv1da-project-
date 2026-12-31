@@ -74,10 +74,6 @@ class ScreenStreamingModule(
 
   @ReactMethod
   fun startPrivateChatHud(promise: Promise) {
-    if (ScreenStreamingService.streamingActive) {
-      promise.reject("STREAM_ACTIVE", "The private HUD is disabled during streaming until capture privacy is verified.")
-      return
-    }
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(context)) {
       promise.reject("OVERLAY_PERMISSION_REQUIRED", "Allow display over other apps before opening the private HUD.")
       return
