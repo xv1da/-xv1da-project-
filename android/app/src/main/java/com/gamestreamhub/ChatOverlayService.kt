@@ -318,6 +318,10 @@ class ChatOverlayService : Service() {
     if (old == null) return
   }
 
+  companion object {
+    const val ACTION_REFRESH_STREAM_STATE = "com.gamestreamhub.action.REFRESH_STREAM_HUD"
+  }
+
   override fun onDestroy() {
     panel?.let { view -> runCatching { windowManager?.removeView(view) } }
     panel = null
