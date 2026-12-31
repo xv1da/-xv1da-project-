@@ -39,7 +39,8 @@ class ChatOverlayService : Service() {
       return START_NOT_STICKY
     }
     if (intent?.action == ACTION_REFRESH_STREAM_STATE) refreshStreamControl()
-    if (panel == null) showPanel()\n    return START_NOT_STICKY
+    if (panel == null) showPanel()
+    return START_NOT_STICKY
   }
 
   private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
@@ -141,8 +142,7 @@ class ChatOverlayService : Service() {
             action = ScreenStreamingService.ACTION_STOP
           }
           runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(stopIntent)
-            else startService(stopIntent)
+            startService(stopIntent)
           }
           text = "STOPPING…"
           isEnabled = false
