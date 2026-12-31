@@ -227,6 +227,15 @@ export default function App() {
         }
       }
       await requestScreenCapturePermission();
+      // The private player HUD must be opened before leaving the app for gameplay.
+      // Android keeps it as a separate secure overlay window; verify privacy on-device.
+      const canShowHud = await canShowPrivateChatOverlay();
+      if (!canShowHud) {
+        await requestPrivateChatOverlayPermission();
+        throw new Error('Allow GameStream Hub to display over other apps, return to the app, then tap Go Live again. The private chat panel needs this permission to appear over your game.');
+      }
+      await startPrivateChatHud();
+      setChatHudOpen(true);
       setStreamStatus('connecting');
       await startScreenStream(selectedIds, {
         width: streamOrientation === 'landscape' ? (streamQuality === '1080p' ? 1920 : 1280) : (streamQuality === '1080p' ? 1080 : 720),
