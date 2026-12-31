@@ -515,7 +515,7 @@ export default function App() {
 
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Private player chat HUD</Text>
-          <Text style={styles.body}>This permission allows Android to display a floating panel over a game. Granting it does not start the chat panel or connect a chat provider. The HUD stays disabled during streaming until capture-exclusion tests prove that private messages cannot appear in the viewers' video.</Text>
+          <Text style={styles.body}>This permission lets the private chat panel float over your game. Its Android window is marked secure so screen capture should exclude it, but we still need to verify that with an actual stream recording on your phone.</Text>
           <Text style={styles.small}>Android overlay permission: {overlayPermission ? 'Granted' : 'Not granted'}</Text>
           <Pressable style={styles.secondaryButton} onPress={async () => {
             try {
@@ -548,7 +548,7 @@ export default function App() {
           }}>
             <Text style={styles.secondaryButtonText}>{chatHudOpen ? 'Close floating chat preview' : 'Open floating chat preview'}</Text>
           </Pressable>
-          <Text style={styles.privacy}>This is a movable on-device HUD shell, not connected chat. It displays no invented messages and is blocked while a stream is active. Capture-exclusion still requires physical-device verification before allowing it during gameplay.</Text>
+          <Text style={styles.privacy}>This is the private movable HUD preview. Real viewer messages will appear only after platform chat connections are implemented. The secure-window privacy protection must still pass a real stream recording test on your phone.</Text>
         </View>
 
         <View style={styles.card}>
