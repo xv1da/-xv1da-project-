@@ -14,7 +14,6 @@ import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
 import kotlin.math.max
-import kotlin.math.min
 
 /**
  * Private player HUD prototype. It contains no fabricated viewer messages.
