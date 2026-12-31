@@ -140,6 +140,15 @@ class ScreenStreamingModule(
   }
 
   @ReactMethod
+  fun getActiveScene(promise: Promise) {
+    try {
+      promise.resolve(SceneStore.active(context))
+    } catch (error: Exception) {
+      promise.reject("SCENE_ACTIVE_READ_FAILED", "Could not load the active scene.", error)
+    }
+  }
+
+  @ReactMethod
   fun listScenes(promise: Promise) {
     try {
       promise.resolve(SceneStore.list(context))
