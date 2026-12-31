@@ -392,7 +392,7 @@ export default function App() {
               <View style={styles.card}>
                 <Text style={styles.sectionTitle}>5. Customise your stream</Text>
                 <Text style={styles.body}>Open the scene editor to position your banner, footer and other viewer-facing elements. Your private player chat must stay separate from the broadcast.</Text>
-                <SceneEditor debugEnabled={debugEnabled} />
+                <SceneEditor debugEnabled={debugEnabled} orientation={streamOrientation} />
                 <Pressable style={styles.primaryButton} onPress={() => setGoLiveStep(5)}><Text style={styles.primaryButtonText}>Continue to final check</Text></Pressable>
               </View>
             ) : null}
@@ -551,7 +551,7 @@ export default function App() {
         </View>
 
         <View style={styles.card}>
-          <SceneEditor debugEnabled={debugEnabled} />
+          <SceneEditor debugEnabled={debugEnabled} orientation={streamOrientation} />
         </View>
 
         <View style={styles.card}>
