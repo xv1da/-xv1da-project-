@@ -183,8 +183,17 @@ class ScreenStreamingService : Service() {
     }
   }
 
+  private fun refreshGameplayHud() {
+    runCatching {
+      startService(Intent(this, ChatOverlayService::class.java).apply {
+        action = ChatOverlayService.ACTION_REFRESH_STREAM_STATE
+      })
+    }
+  }
+
   private fun stopStreaming() {
     streamingActive = false
+    refreshGameplayHud()
     if (stopping) return
     stopping = true
     try {
