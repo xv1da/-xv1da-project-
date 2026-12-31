@@ -7,7 +7,7 @@ import {DEFAULT_STREAM_SCENE, normalizeScene, type SceneLayer, type StreamScene}
 
 const cloneDefault = (): StreamScene => JSON.parse(JSON.stringify(DEFAULT_STREAM_SCENE)) as StreamScene;
 
-export default function SceneEditor({debugEnabled}: {debugEnabled: boolean}) {
+export default function SceneEditor({debugEnabled, orientation = 'landscape'}: {debugEnabled: boolean; orientation?: 'portrait' | 'landscape'}) {
   const [scene, setScene] = useState<StreamScene>(cloneDefault);
   const [selectedId, setSelectedId] = useState(scene.layers[0]?.id ?? '');
   const [savedScenes, setSavedScenes] = useState<StreamScene[]>([]);
@@ -22,19 +22,23 @@ export default function SceneEditor({debugEnabled}: {debugEnabled: boolean}) {
   }, [debugEnabled]);
 
   useEffect(() => {
+    setScene(current => normalizeScene({...current, orientation}));
+  }, [orientation]);
+
+  useEffect(() => {
     getSavedStreamScenes().then(json => {
       const parsed = JSON.parse(json) as StreamScene[];
       setSavedScenes(parsed.map(normalizeScene));
       const current = parsed.find(item => item.id === DEFAULT_STREAM_SCENE.id);
       if (current) {
-        const restored = normalizeScene({...current, orientation: 'portrait'});
+        const restored = normalizeScene({...current, orientation});
         setScene(restored);
         setActiveSceneId(restored.id);
         setSelectedId(restored.layers[0]?.id ?? '');
         setPreviewMode(true);
       }
     }).catch(() => undefined);
-  }, []);
+  }, [orientation]);
 
   const saveCurrentScene = async () => {
     setSaving(true);
@@ -51,7 +55,7 @@ export default function SceneEditor({debugEnabled}: {debugEnabled: boolean}) {
   };
 
   const loadScene = async (saved: StreamScene) => {
-    const restored = normalizeScene({...saved, orientation: 'portrait'});
+    const restored = normalizeScene({...saved, orientation});
     try {
       await saveStreamScene(JSON.stringify(restored));
       setScene(restored);
@@ -126,7 +130,7 @@ export default function SceneEditor({debugEnabled}: {debugEnabled: boolean}) {
         <Text style={styles.label}>LAYOUT NAME</Text>
         <TextInput value={scene.name} onChangeText={name => setScene(current => ({...current, name: name.slice(0, 48)}))} placeholder="Name this layout" placeholderTextColor="#8492a6" style={styles.input} />
       </> : null}
-      <View style={styles.previewHeader}><Text style={styles.previewLabel}>PORTRAIT VIEWER SCREEN · 9:16</Text><Text style={styles.previewTag}>{previewMode ? 'VIEWER PREVIEW' : 'EDITABLE'}</Text></View>
+      <View style={styles.previewHeader}><Text style={styles.previewLabel}>{orientation === 'landscape' ? 'LANDSCAPE VIEWER SCREEN · 16:9' : 'PORTRAIT VIEWER SCREEN · 9:16'}</Text><Text style={styles.previewTag}>{previewMode ? 'VIEWER PREVIEW' : 'EDITABLE'}</Text></View>
       <View style={[styles.canvas, {backgroundColor: scene.backgroundColor}]} onLayout={event => {
         const {width, height} = event.nativeEvent.layout;
         setCanvasSize({width, height});
@@ -226,7 +230,7 @@ export default function SceneEditor({debugEnabled}: {debugEnabled: boolean}) {
           <View style={styles.previewToolbar}>
             <View style={{flex: 1}}>
               <Text style={styles.previewScreenTitle}>Viewer preview</Text>
-              <Text style={styles.previewScreenHint}>Portrait broadcast · 9:16 · drag elements to position</Text>
+              <Text style={styles.previewScreenHint}>{orientation === 'landscape' ? 'Landscape broadcast · 16:9' : 'Portrait broadcast · 9:16'} · drag elements to position</Text>
             </View>
             <Pressable accessibilityRole="button" style={styles.closePreview} onPress={() => setPreviewMode(false)}><Text style={styles.closePreviewText}>Close</Text></Pressable>
           </View>
@@ -280,14 +284,14 @@ const styles = StyleSheet.create({
   previewHeader: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'},
   previewLabel: {color: '#93c5fd', fontSize: 10, fontWeight: '800', letterSpacing: 1},
   previewTag: {color: '#fcd34d', fontSize: 9, fontWeight: '800'},
-  canvas: {width: '100%', maxWidth: 420, alignSelf: 'center', aspectRatio: 9 / 16, backgroundColor: '#080d18', borderRadius: 12, borderWidth: 1, borderColor: '#42516a', overflow: 'hidden', position: 'relative'},
+  canvas: {width: '100%', maxWidth: 420, alignSelf: 'center', aspectRatio: orientation === 'landscape' ? 16 / 9 : 9 / 16, backgroundColor: '#080d18', borderRadius: 12, borderWidth: 1, borderColor: '#42516a', overflow: 'hidden', position: 'relative'},
   previewScreen: {flex: 1, backgroundColor: '#080d18', paddingHorizontal: 12, paddingTop: 18, paddingBottom: 14, alignItems: 'center', justifyContent: 'center', gap: 12},
   previewToolbar: {width: '100%', maxWidth: 460, flexDirection: 'row', alignItems: 'center', gap: 12},
   previewScreenTitle: {color: '#f8fafc', fontSize: 18, fontWeight: '800'},
   previewScreenHint: {color: '#93c5fd', fontSize: 11, marginTop: 2},
   closePreview: {paddingHorizontal: 16, paddingVertical: 10, borderRadius: 9, backgroundColor: '#1b3150'},
   closePreviewText: {color: '#fff', fontWeight: '700', fontSize: 12},
-  modalCanvas: {width: '100%', maxWidth: 460, maxHeight: '78%', aspectRatio: 9 / 16, borderRadius: 14, borderWidth: 1, borderColor: '#42516a', overflow: 'hidden', position: 'relative'},
+  modalCanvas: {width: '100%', maxWidth: 460, maxHeight: '78%', aspectRatio: orientation === 'landscape' ? 16 / 9 : 9 / 16, borderRadius: 14, borderWidth: 1, borderColor: '#42516a', overflow: 'hidden', position: 'relative'},
   gameplayPlaceholder: {position: 'absolute', left: '8%', top: '34%', width: '84%', height: '30%', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(148,163,184,0.24)', borderStyle: 'dashed', borderRadius: 10},
   gameplayPlaceholderTitle: {color: '#64748b', fontSize: 13, fontWeight: '900', letterSpacing: 1.4},
   gameplayPlaceholderHint: {color: '#64748b', fontSize: 9, marginTop: 5, textAlign: 'center', paddingHorizontal: 8},
