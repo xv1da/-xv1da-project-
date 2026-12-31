@@ -18,8 +18,9 @@ import kotlin.math.min
 
 /**
  * Private player HUD prototype. It contains no fabricated viewer messages.
- * Streaming remains blocked while this overlay is visible until MediaProjection
- * capture exclusion has been proven on supported Android versions/devices.
+ * The window is marked FLAG_SECURE so Android excludes this private surface from
+ * screenshots and non-secure MediaProjection displays. This still requires device
+ * and platform-recording verification before privacy can be treated as proven.
  */
 class ChatOverlayService : Service() {
   private var windowManager: WindowManager? = null
@@ -33,7 +34,7 @@ class ChatOverlayService : Service() {
   override fun onBind(intent: Intent?): IBinder? = null
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-    if (ScreenStreamingService.streamingActive || Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !android.provider.Settings.canDrawOverlays(this)) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !android.provider.Settings.canDrawOverlays(this)) {
       stopSelf()
       return START_NOT_STICKY
     }
@@ -136,7 +137,7 @@ class ChatOverlayService : Service() {
       dp(panelWidth),
       dp(panelHeight),
       type,
-      WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+      WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_SECURE,
       PixelFormat.TRANSLUCENT
     ).apply {
       gravity = Gravity.TOP or Gravity.START
