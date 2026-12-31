@@ -53,6 +53,11 @@ const STREAMING_PLATFORMS = [
 export default function App() {
   const [welcomeCompleted, setWelcomeCompleted] = useState(false);
   const [activeTab, setActiveTab] = useState<'home' | 'discover' | 'studio' | 'inbox' | 'profile'>('home');
+  const [goLiveStep, setGoLiveStep] = useState(0);
+  const [gameName, setGameName] = useState('');
+  const [streamTitle, setStreamTitle] = useState('');
+  const [streamOrientation, setStreamOrientation] = useState<'landscape' | 'portrait'>('landscape');
+  const [streamQuality, setStreamQuality] = useState<'720p' | '1080p'>('720p');
   const [debugEnabled, setDebugEnabled] = useState(false);
   const [reportGenerated, setReportGenerated] = useState(false);
   const [destinations, setDestinations] = useState<SavedDestination[]>([]);
@@ -223,9 +228,9 @@ export default function App() {
       await requestScreenCapturePermission();
       setStreamStatus('connecting');
       await startScreenStream(selectedIds, {
-        width: 720,
-        height: 1280,
-        bitrate: 2_500_000,
+        width: streamOrientation === 'landscape' ? (streamQuality === '1080p' ? 1920 : 1280) : (streamQuality === '1080p' ? 1080 : 720),
+        height: streamOrientation === 'landscape' ? (streamQuality === '1080p' ? 1080 : 720) : (streamQuality === '1080p' ? 1920 : 1280),
+        bitrate: streamQuality === '1080p' ? 4_500_000 : 2_500_000,
         fps: 30,
       });
     } catch (error) {
@@ -321,7 +326,98 @@ export default function App() {
         </ScrollView>
       ) : (
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
+        {goLiveStep >= 0 ? (
+          <>
+            <View style={styles.wizardHeader}>
+              <Text style={styles.eyebrow}>GO LIVE SETUP</Text>
+              <Text style={styles.wizardTitle}>Let’s get you streaming</Text>
+              <Text style={styles.wizardSubtitle}>A simple step-by-step setup, just like a mobile creator studio.</Text>
+              <View style={styles.stepTrack}>{[0,1,2,3,4,5].map((step) => <View key={step} style={[styles.stepDot, step <= goLiveStep && styles.stepDotActive]} />)}</View>
+              <Text style={styles.stepCounter}>STEP {goLiveStep + 1} OF 6</Text>
+            </View>
+            {goLiveStep === 0 ? (
+              <View style={styles.card}>
+                <Text style={styles.sectionTitle}>1. Choose your game</Text>
+                <Text style={styles.body}>Which game are you planning to stream? You can open it after setup.</Text>
+                <TextInput value={gameName} onChangeText={setGameName} placeholder="Search or enter a game name" placeholderTextColor="#718096" style={styles.input} />
+                <View style={styles.quickGames}>{['Call of Duty', 'PUBG Mobile', 'Free Fire', 'Fortnite', 'Other'].map(name => <Pressable key={name} style={[styles.platformChip, gameName === name && styles.platformChipSelected]} onPress={() => setGameName(name)}><Text style={[styles.platformChipText, gameName === name && styles.platformChipTextSelected]}>{name}</Text></Pressable>)}</View>
+                <Pressable style={styles.primaryButton} onPress={() => setGoLiveStep(1)}><Text style={styles.primaryButtonText}>Continue</Text></Pressable>
+              </View>
+            ) : null}
+            {goLiveStep === 1 ? (
+              <View style={styles.card}>
+                <Text style={styles.sectionTitle}>2. Where do you want to go live?</Text>
+                <Text style={styles.body}>Select up to three saved streaming destinations. Platform account sign-in is not connected yet, so destinations currently use the RTMP details you provide.</Text>
+                {destinations.length === 0 ? <Text style={styles.empty}>No saved destinations yet. Add one in advanced setup.</Text> : null}
+                {destinations.map(destination => {
+                  const selected = selectedIds.includes(destination.id);
+                  return <Pressable key={destination.id} style={[styles.destination, selected && styles.destinationSelected]} onPress={() => toggleSelected(destination.id)} accessibilityRole="checkbox" accessibilityState={{checked:selected}}>
+                    <View style={[styles.check, selected && styles.checkSelected]}><Text style={styles.checkText}>{selected ? '✓' : ''}</Text></View>
+                    <View style={styles.destinationCopy}><Text style={styles.destinationName}>{destination.name}</Text><Text style={styles.destinationStatus}>{selected ? 'Selected for this stream' : 'Tap to select'}</Text></View>
+                  </Pressable>;
+                })}
+                <Pressable style={styles.secondaryButton} onPress={() => setGoLiveStep(-1)}><Text style={styles.secondaryButtonText}>＋ Add or manage destinations</Text></Pressable>
+                <Text style={styles.privacy}>{selectedIds.length} of 3 destinations selected.</Text>
+                <Pressable style={[styles.primaryButton, selectedIds.length === 0 && styles.disabledButton]} disabled={selectedIds.length === 0} onPress={() => setGoLiveStep(2)}><Text style={styles.primaryButtonText}>Continue</Text></Pressable>
+              </View>
+            ) : null}
+            {goLiveStep === 2 ? (
+              <View style={styles.card}>
+                <Text style={styles.sectionTitle}>3. Stream details</Text>
+                <Text style={styles.label}>Stream title</Text>
+                <TextInput value={streamTitle} onChangeText={setStreamTitle} placeholder="Enter a title for your stream" placeholderTextColor="#718096" style={styles.input} />
+                <Text style={styles.label}>Game</Text><Text style={styles.summaryValue}>{gameName || 'Not specified'}</Text>
+                <Text style={styles.privacy}>These details are kept in this setup flow for now. Sending titles and descriptions to each platform requires their official integrations.</Text>
+                <Pressable style={styles.primaryButton} onPress={() => setGoLiveStep(3)}><Text style={styles.primaryButtonText}>Continue</Text></Pressable>
+              </View>
+            ) : null}
+            {goLiveStep === 3 ? (
+              <View style={styles.card}>
+                <Text style={styles.sectionTitle}>4. Stream settings</Text>
+                <Text style={styles.label}>Video orientation</Text>
+                <View style={styles.choiceRow}>
+                  <Pressable style={[styles.choiceCard, streamOrientation === 'landscape' && styles.choiceSelected]} onPress={() => setStreamOrientation('landscape')}><Text style={styles.choiceTitle}>Landscape</Text><Text style={styles.choiceHint}>16:9 · Best for horizontal gameplay</Text></Pressable>
+                  <Pressable style={[styles.choiceCard, streamOrientation === 'portrait' && styles.choiceSelected]} onPress={() => setStreamOrientation('portrait')}><Text style={styles.choiceTitle}>Portrait</Text><Text style={styles.choiceHint}>9:16 · Vertical live video</Text></Pressable>
+                </View>
+                <Text style={styles.label}>Video quality</Text>
+                <View style={styles.choiceRow}>
+                  <Pressable style={[styles.choiceCard, streamQuality === '720p' && styles.choiceSelected]} onPress={() => setStreamQuality('720p')}><Text style={styles.choiceTitle}>720p · 30 FPS</Text><Text style={styles.choiceHint}>Lower data use, recommended to test</Text></Pressable>
+                  <Pressable style={[styles.choiceCard, streamQuality === '1080p' && styles.choiceSelected]} onPress={() => setStreamQuality('1080p')}><Text style={styles.choiceTitle}>1080p · 30 FPS</Text><Text style={styles.choiceHint}>Higher bandwidth and device load</Text></Pressable>
+                </View>
+                <Text style={styles.privacy}>Actual quality also depends on device performance, network speed and platform limits.</Text>
+                <Pressable style={styles.primaryButton} onPress={() => setGoLiveStep(4)}><Text style={styles.primaryButtonText}>Continue to overlay</Text></Pressable>
+              </View>
+            ) : null}
+            {goLiveStep === 4 ? (
+              <View style={styles.card}>
+                <Text style={styles.sectionTitle}>5. Customise your stream</Text>
+                <Text style={styles.body}>Open the scene editor to position your banner, footer and other viewer-facing elements. Your private player chat must stay separate from the broadcast.</Text>
+                <SceneEditor debugEnabled={debugEnabled} />
+                <Pressable style={styles.primaryButton} onPress={() => setGoLiveStep(5)}><Text style={styles.primaryButtonText}>Continue to final check</Text></Pressable>
+              </View>
+            ) : null}
+            {goLiveStep === 5 ? (
+              <View style={styles.card}>
+                <Text style={styles.sectionTitle}>6. Final check</Text>
+                <View style={styles.preflightRow}><Text style={styles.preflightLabel}>Game</Text><Text style={styles.preflightValue}>{gameName || 'Not specified'}</Text></View>
+                <View style={styles.preflightRow}><Text style={styles.preflightLabel}>Destinations</Text><Text style={styles.preflightValue}>{selectedIds.length} selected</Text></View>
+                <View style={styles.preflightRow}><Text style={styles.preflightLabel}>Stream title</Text><Text style={styles.preflightValue}>{streamTitle.trim() || 'Not entered'}</Text></View>
+                <View style={styles.preflightRow}><Text style={styles.preflightLabel}>Format</Text><Text style={styles.preflightValue}>{streamOrientation} · {streamQuality} · 30 FPS</Text></View>
+                <View style={styles.preflightRow}><Text style={styles.preflightLabel}>Native streaming</Text><Text style={styles.preflightValue}>{isNativeStreamingAvailable() ? 'Available on this build' : 'Unavailable on this device'}</Text></View>
+                <Text style={styles.privacy}>Before starting, make sure your saved platform stream keys are current. Android will ask you to approve screen capture. Test the resulting recording to confirm the overlay is actually present.</Text>
+                {errorMessage ? <Text style={styles.errorText}>{errorMessage}</Text> : null}
+                <Pressable style={[styles.primaryButton, (busy || selectedIds.length === 0 || !isNativeStreamingAvailable()) && styles.disabledButton]} disabled={busy || selectedIds.length === 0 || !isNativeStreamingAvailable()} onPress={startStreaming}><Text style={styles.primaryButtonText}>{busy ? 'Please wait…' : 'Start streaming'}</Text></Pressable>
+              </View>
+            ) : null}
+            <View style={styles.wizardActions}>
+              <Pressable style={styles.wizardBack} onPress={() => goLiveStep === 0 ? setActiveTab('home') : setGoLiveStep(current => Math.max(0, current - 1))}><Text style={styles.wizardBackText}>{goLiveStep === 0 ? 'Back to Home' : '‹ Back'}</Text></Pressable>
+              <Pressable style={styles.wizardAdvanced} onPress={() => setGoLiveStep(-1)}><Text style={styles.wizardAdvancedText}>Advanced studio</Text></Pressable>
+            </View>
+          </>
+        ) : (
+        <>
         <View style={styles.header}>
+          <Text style={styles.eyebrow}>MOBILE LIVE PRODUCTION</Text>
           <Text style={styles.eyebrow}>MOBILE LIVE PRODUCTION</Text>
           <Text style={styles.title}>GameStream Hub</Text>
           <Text style={styles.subtitle}>Your stream. Your layout. Your platforms.</Text>
@@ -473,6 +569,9 @@ export default function App() {
         </View>
 
         <Text style={styles.footer}>Development build · {platformLabel} · No subscriptions or advertising planned</Text>
+        <Pressable style={styles.wizardBack} onPress={() => setGoLiveStep(0)}><Text style={styles.wizardBackText}>‹ Back to Go Live setup</Text></Pressable>
+        </>
+        )}
       </ScrollView>
       )}
       <View style={styles.bottomNav}>
@@ -541,6 +640,28 @@ const styles = StyleSheet.create({
   navGlyphSelected: {color: '#93c5fd'},
   navLabel: {color: '#718096', fontSize: 9, fontWeight: '600'},
   navLabelSelected: {color: '#bfdbfe'},
+  wizardHeader: {paddingTop: 12, paddingBottom: 6, gap: 8},
+  wizardTitle: {color: '#f8fafc', fontSize: 27, fontWeight: '800', marginTop: 4},
+  wizardSubtitle: {color: '#a7b3c7', fontSize: 12, lineHeight: 18},
+  stepTrack: {flexDirection: 'row', gap: 6, marginTop: 8},
+  stepDot: {flex: 1, height: 4, borderRadius: 4, backgroundColor: '#26364d'},
+  stepDotActive: {backgroundColor: '#3b82f6'},
+  stepCounter: {color: '#7dd3fc', fontSize: 10, fontWeight: '800', letterSpacing: 1},
+  quickGames: {flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 12},
+  choiceRow: {flexDirection: 'row', gap: 8, marginVertical: 10},
+  choiceCard: {flex: 1, minHeight: 86, borderWidth: 1, borderColor: '#34445e', backgroundColor: '#0d1726', borderRadius: 13, padding: 11, justifyContent: 'center', gap: 6},
+  choiceSelected: {borderColor: '#3b82f6', backgroundColor: '#142947'},
+  choiceTitle: {color: '#f8fafc', fontSize: 12, fontWeight: '800'},
+  choiceHint: {color: '#94a3b8', fontSize: 10, lineHeight: 15},
+  summaryValue: {color: '#bfdbfe', fontSize: 14, fontWeight: '700', paddingVertical: 8},
+  preflightRow: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: '#26364d'},
+  preflightLabel: {color: '#94a3b8', fontSize: 12},
+  preflightValue: {color: '#f8fafc', fontSize: 12, fontWeight: '700', flexShrink: 1, textAlign: 'right'},
+  wizardActions: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 4},
+  wizardBack: {paddingVertical: 12, paddingHorizontal: 6},
+  wizardBackText: {color: '#93c5fd', fontSize: 13, fontWeight: '700'},
+  wizardAdvanced: {paddingVertical: 12, paddingHorizontal: 6},
+  wizardAdvancedText: {color: '#94a3b8', fontSize: 12, fontWeight: '600'},
   safe: {flex: 1, backgroundColor: '#080d18'},
   container: {padding: 18, paddingBottom: 36, gap: 15},
   header: {paddingTop: 20, paddingBottom: 8},
