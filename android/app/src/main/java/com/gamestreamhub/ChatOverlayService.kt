@@ -121,6 +121,40 @@ class ChatOverlayService : Service() {
       textSize = 11f
       setPadding(dp(2), dp(8), dp(2), dp(2))
     }
+    val streamControl = TextView(this).apply {
+      text = if (ScreenStreamingService.streamingActive) "END STREAM" else "GO LIVE"
+      textSize = 13f
+      typeface = Typeface.DEFAULT_BOLD
+      setTextColor(Color.WHITE)
+      gravity = Gravity.CENTER
+      setPadding(dp(8), dp(11), dp(8), dp(11))
+      background = android.graphics.drawable.GradientDrawable().apply {
+        setColor(if (ScreenStreamingService.streamingActive) Color.rgb(153, 27, 27) else Color.rgb(37, 99, 235))
+        cornerRadius = dp(10).toFloat()
+      }
+      contentDescription = if (ScreenStreamingService.streamingActive) "End stream" else "Open Go Live controls"
+      setOnClickListener {
+        if (ScreenStreamingService.streamingActive) {
+          // Ending an active stream does not require a new screen-capture consent.
+          val stopIntent = Intent(this@ChatOverlayService, ScreenStreamingService::class.java).apply {
+            action = ScreenStreamingService.ACTION_STOP
+          }
+          runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(stopIntent)
+            else startService(stopIntent)
+          }
+          text = "STOPPING…"
+          isEnabled = false
+        } else {
+          // Android requires a foreground Activity for fresh MediaProjection consent.
+          // Bring the app forward; the user then confirms Go Live in the app.
+          val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
+          launchIntent?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+          launchIntent?.putExtra("open_go_live", true)
+          if (launchIntent != null) runCatching { startActivity(launchIntent) }
+        }
+      }
+    }
     val resize = TextView(this).apply {
       text = "↘  Drag to resize"
       setTextColor(Color.WHITE)
