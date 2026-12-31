@@ -122,7 +122,7 @@ export default function SceneEditor({debugEnabled, orientation = 'landscape'}: {
       <View style={styles.editorTop}>
         <View style={{flex: 1}}>
           <Text style={styles.heading}>{previewMode ? 'Viewer preview' : 'Scene & overlay editor'}</Text>
-          <Text style={styles.help}>{previewMode ? 'This is the portrait 9:16 viewer composition. Camera is still a visual placeholder.' : 'Choose a scene to preview it at full phone-screen size, then edit directly on the viewer canvas.'}</Text>
+          <Text style={styles.help}>{previewMode ? `This is the ${orientation === 'landscape' ? 'landscape 16:9' : 'portrait 9:16'} viewer composition. Camera is still a visual placeholder.` : 'Choose a scene to preview it at full phone-screen size, then edit directly on the viewer canvas.'}</Text>
         </View>
         <Pressable style={styles.action} onPress={() => setPreviewMode(value => !value)}><Text style={styles.actionText}>{previewMode ? 'Edit layout' : 'Full-screen preview'}</Text></Pressable>
       </View>
