@@ -13,6 +13,8 @@ export type SceneLayer = {
   rotation: number;
   opacity: number;
   text?: string;
+  /** Multiplier applied to the automatic fit-to-banner text size. */
+  fontScale?: number;
   assetUri?: string;
   backgroundColor?: string;
 };
@@ -124,6 +126,7 @@ export function normalizeScene(scene: StreamScene): StreamScene {
         opacity: clamp(Number.isFinite(layer.opacity) ? layer.opacity : 1, 0, 1),
         name: String(layer.name || layer.kind).slice(0, 48),
         ...(layer.text === undefined ? {} : {text: String(layer.text).slice(0, 240)}),
+        fontScale: clamp(Number.isFinite(layer.fontScale) ? (layer.fontScale as number) : 1, 0.45, 1.8),
         ...(typeof layer.backgroundColor === 'string' && /^#[0-9A-Fa-f]{6}$/.test(layer.backgroundColor)
           ? {backgroundColor: layer.backgroundColor}
           : {}),
