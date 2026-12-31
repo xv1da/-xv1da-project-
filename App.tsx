@@ -1,5 +1,6 @@
 import React, {useCallback, useEffect, useMemo, useState} from 'react';
 import SceneEditor from './src/scene/SceneEditor';
+import AuthWelcomeScreen from './src/auth/AuthWelcomeScreen';
 import UnifiedChatInbox from './src/chat/UnifiedChatInbox';
 import {UnifiedChatHub} from './src/chat/UnifiedChatHub';
 import {createEmptyChatStatuses, UnifiedChatMessage, ChatPlatformStatus} from './src/chat/unifiedChat';
@@ -50,6 +51,7 @@ const STREAMING_PLATFORMS = [
 ] as const;
 
 export default function App() {
+  const [welcomeCompleted, setWelcomeCompleted] = useState(false);
   const [debugEnabled, setDebugEnabled] = useState(false);
   const [reportGenerated, setReportGenerated] = useState(false);
   const [destinations, setDestinations] = useState<SavedDestination[]>([]);
@@ -251,6 +253,10 @@ export default function App() {
     streamStatus === 'stopped' ? 'Stream stopped' :
     streamStatus === 'error' ? 'Stream error' :
     streamStatus === 'idle' ? 'Ready to configure' : streamStatus;
+
+  if (!welcomeCompleted) {
+    return <AuthWelcomeScreen onContinueAsGuest={() => setWelcomeCompleted(true)} />;
+  }
 
   return (
     <SafeAreaView style={styles.safe}>
