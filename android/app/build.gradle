@@ -96,6 +96,9 @@ android {
 }
 
 dependencies {
+    // Pinned Android streaming engine; integration starts with dependency resolution/build validation.
+    implementation("com.github.pedroSG94.RootEncoder:library:2.8.2")
+
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
 
