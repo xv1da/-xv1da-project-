@@ -24,7 +24,7 @@ class ScreenCaptureModule(private val context: ReactApplicationContext) :
 
   @ReactMethod
   fun requestPermission(promise: Promise) {
-    val activity = currentActivity
+    val activity = context.currentActivity
     if (activity == null) {
       promise.reject("NO_ACTIVITY", "The app activity is not available.")
       return
@@ -37,7 +37,7 @@ class ScreenCaptureModule(private val context: ReactApplicationContext) :
     val manager = context.getSystemService(MediaProjectionManager::class.java)
     permissionPromise = promise
     try {
-      activity.startActivityForResult(manager.createScreenCaptureIntent(), REQUEST_CODE)
+      context.startActivityForResult(manager.createScreenCaptureIntent(), REQUEST_CODE, null)
     } catch (error: Exception) {
       permissionPromise = null
       promise.reject("PERMISSION_REQUEST_FAILED", error.message, error)
