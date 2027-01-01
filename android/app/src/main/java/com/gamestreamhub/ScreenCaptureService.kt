@@ -67,6 +67,7 @@ class ScreenCaptureService : Service() {
 
       val manager = getSystemService(MediaProjectionManager::class.java)
       val mediaProjection = manager.getMediaProjection(resultCode, resultData)
+        ?: throw IllegalStateException("Android did not create a screen-capture projection.")
       projection = mediaProjection
       mediaProjection.registerCallback(object : MediaProjection.Callback() {
         override fun onStop() {
