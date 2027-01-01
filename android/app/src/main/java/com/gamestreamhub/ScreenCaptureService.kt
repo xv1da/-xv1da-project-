@@ -71,7 +71,8 @@ class ScreenCaptureService : Service() {
       projection = mediaProjection
       mediaProjection.registerCallback(object : MediaProjection.Callback() {
         override fun onStop() {
-          stopCapture()
+          // Android has already stopped this projection; release resources without calling stop() again.
+          stopCapture(stopProjection = false)
           stopSelf()
         }
       }, Handler(Looper.getMainLooper()))
@@ -109,14 +110,15 @@ class ScreenCaptureService : Service() {
     }
   }
 
-  private fun stopCapture() {
+  private fun stopCapture(stopProjection: Boolean = true) {
     virtualDisplay?.release()
     virtualDisplay = null
     imageReader?.setOnImageAvailableListener(null, null)
     imageReader?.close()
     imageReader = null
-    projection?.stop()
+    val activeProjection = projection
     projection = null
+    if (stopProjection) activeProjection?.stop()
     if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE) else {
       @Suppress("DEPRECATION")
       stopForeground(true)
