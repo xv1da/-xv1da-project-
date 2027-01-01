@@ -1,4 +1,5 @@
 name: Android debug build
+# CI builds a debug APK for the native Android foundation.
 
 on:
   pull_request:
