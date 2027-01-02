@@ -28,7 +28,7 @@ export default function NativeApp() {
     try {
       const granted = await ScreenCapture.requestPermission();
       if (granted) {
-        setCaptureStatus('Permission accepted; capture service start requested. Check the Android capture notification.');
+        setCaptureStatus('Permission accepted; local recording start requested. Check the ongoing Android notification.');
       } else {
         setCaptureStatus('Screen capture permission was declined.');
       }
@@ -46,7 +46,7 @@ export default function NativeApp() {
     setBusy(true);
     try {
       await ScreenCapture.stopCapture();
-      setCaptureStatus('Stop requested. Android should remove the capture notification.');
+      setCaptureStatus('Stop requested; the app is finalising the MP4 and will remove the capture notification.');
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown stop error';
       Alert.alert('Could not stop capture', message);
@@ -65,10 +65,10 @@ export default function NativeApp() {
         </View>
         <Text style={styles.eyebrow}>MOBILE STREAMING STUDIO</Text>
         <Text style={styles.heading}>Your game. Your stream. Your community.</Text>
-        <Text style={styles.copy}>Test Android screen-capture permission on your phone. This smoke test does not encode video or broadcast to a platform.</Text>
+        <Text style={styles.copy}>Test Android screen capture and local MP4 encoding. This test records a 16:9 video inside the app's private storage; it does not broadcast live.</Text>
         <View style={styles.panel}>
           <Text style={styles.panelTitle}>Screen capture test</Text>
-          <Text style={styles.panelCopy}>Android will ask you to allow screen sharing. If accepted, the capture service requests a foreground session and displays an ongoing notification.</Text>
+          <Text style={styles.panelCopy}>Android will ask for screen-sharing permission. If accepted, RootEncoder starts a 1280×720, 30 FPS local recording with silent audio. Stop the test to finalise the MP4. No platform stream is started.</Text>
           <View style={styles.status}>
             <View style={styles.dot}/>
             <Text style={styles.statusText}>Capture test controls</Text>
@@ -79,14 +79,14 @@ export default function NativeApp() {
             disabled={busy}
             onPress={startCapture}
             style={({pressed}) => [styles.primaryButton, (pressed || busy) && styles.buttonDim]}>
-            <Text style={styles.primaryButtonText}>{busy ? 'Please wait…' : 'Start screen capture test'}</Text>
+            <Text style={styles.primaryButtonText}>{busy ? 'Please wait…' : 'Start local recording test'}</Text>
           </Pressable>
           <Pressable
             accessibilityRole="button"
             disabled={busy}
             onPress={stopCapture}
             style={({pressed}) => [styles.secondaryButton, (pressed || busy) && styles.buttonDim]}>
-            <Text style={styles.secondaryButtonText}>Stop capture test</Text>
+            <Text style={styles.secondaryButtonText}>Stop and save recording</Text>
           </Pressable>
         </View>
         <Text style={styles.footer}>Built for mobile creators</Text>
