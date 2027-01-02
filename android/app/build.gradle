@@ -7,6 +7,11 @@ apply plugin: "com.facebook.react"
  * By default you don't need to apply any configuration, just uncomment the lines you need.
  */
 react {
+    // Package the JavaScript bundle inside every debug APK so it can launch
+    // on a phone without Metro or a USB/Wi-Fi connection to a development PC.
+    // The React Native plugin otherwise treats debug as Metro-dependent.
+    debuggableVariants = []
+
     /* Folders */
     //   The root of your project, i.e. where "package.json" lives. Default is '../..'
     // root = file("../../")
